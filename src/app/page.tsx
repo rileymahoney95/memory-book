@@ -1,100 +1,221 @@
-import Image from "next/image";
+import {
+  BENEFITS,
+  HOW_IT_WORKS,
+  KEY_FEATURES,
+  PROBLEM,
+  SOLUTION,
+} from '@/constants/landing-page-copy';
+import CTAButton from './components/buttons/cta-button';
 
 export default function Home() {
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+    <div className='min-h-screen'>
+      <main className='max-w-6xl mx-auto px-4'>
+        {/* Hero Section */}
+        <section id='main' className='py-20'>
+          <div className='text-center'>
+            <h1 className='text-4xl font-bold mb-4'>
+              Honor Their Memory - Without the Overwhelm
+            </h1>
+            <p className='text-lg mb-6'>
+              Losing a loved one is hard. Creating a tribute shouldn&apos;t be.
+            </p>
+            <p className='text-lg mb-6'>
+              MemoryBook offers a modern, meaningful, easy-to-use way to honor
+              their legacy - bringing family and friends together to share
+              written, audio, photo, and video memories in a private online
+              space and preserving those moments in a beautifully crafted
+              keepsake book.
+            </p>
+            <CTAButton />
+          </div>
+        </section>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
+        {/* Key Features */}
+        <section id='features' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>Key Features</h2>
+          <div className='grid grid-cols-1 md:grid-cols-3 gap-8'>
+            {KEY_FEATURES.map((feature, index) => (
+              <div key={index} className='p-6 border rounded-lg'>
+                <h3 className='text-xl font-semibold mb-2'>
+                  {feature.icon} {feature.title}
+                </h3>
+                <p>{feature.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Problem */}
+        <section id='problem' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>The Problem</h2>
+          <div className='flex flex-col gap-4'>
+            {PROBLEM.map((problem, index) => (
+              <div key={index} className='p-6 rounded-lg'>
+                <h3 className='text-xl font-semibold mb-2'>
+                  {' '}
+                  ❌ {problem.title}
+                </h3>
+                <p>{problem.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Solution */}
+        <section id='stats' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>Solution</h2>
+          <div className='flex flex-col gap-4'>
+            {SOLUTION.map((solution, index) => (
+              <div key={index} className='p-6 rounded-lg'>
+                <h3 className='text-xl font-semibold mb-2'>
+                  {' '}
+                  ✅ {solution.title}
+                </h3>
+                <p>{solution.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Benefits */}
+        <section id='benefits' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>Benefits</h2>
+          <div className='grid grid-cols-2 gap-8'>
+            {BENEFITS.map((benefit, index) => (
+              <div key={index} className='p-6 rounded-lg'>
+                <h3 className='text-xl font-semibold mb-2'>
+                  {' '}
+                  💡 {benefit.title}
+                </h3>
+                <p>{benefit.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id='how-it-works' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>
+            How it works?
+          </h2>
+          <div className='flex flex-col gap-6'>
+            {HOW_IT_WORKS.map((step, index) => (
+              <div key={index} className='flex gap-4 items-center'>
+                <div className='w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center'>
+                  {index + 1}
+                </div>
+                <div className='flex flex-col'>
+                  <p className='text-xl font-semibold'>{step.title}</p>
+                  <p className='text-lg'>{step.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Integrations */}
+        <section id='integrations' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>Integrations</h2>
+          <div className='border rounded-lg p-4'>
+            <p className='text-xl font-semibold mb-4'>Coming soon...</p>
+            <p className='text-lg mb-4'>📌 Featured Integrations</p>
+            <p className='text-lg mb-4'>
+              🔗 Social Media Imports Easily pull photos, posts, and videos from
+              Facebook, Instagram, and Google Photos to enrich your MemoryBook.
+            </p>
+            <p className='text-lg mb-4'>
+              📧 Email & Messaging Send tribute invitations via Gmail, Outlook,
+              and SMS so family and friends can contribute effortlessly.
+            </p>
+            <p className='text-lg mb-4'>
+              🎥 Video & Audio Hosting • Supports YouTube, Vimeo, and Voice
+              Recordings, allowing you to include spoken tributes and video
+              memories.
+            </p>
+            <p className='text-lg mb-4'>
+              🖼 Cloud Storage Compatibility • Upload directly from Google Drive,
+              Dropbox, and iCloud to keep all media organized in one place.
+            </p>
+            <p className='text-lg mb-4'>
+              🖥 Print-Ready Formats • Automatically format your MemoryBook for
+              high-quality printing, ensuring a professionally designed
+              keepsake.
+            </p>
+            <p className='text-lg mb-4'>
+              🌐 Custom Domain & Website Options • Upgrade to a custom memorial
+              domain (e.g., RememberJohn.com) for a personalized touch.
+            </p>
+          </div>
+        </section>
+
+        {/* Testimonials */}
+        <section id='testimonials' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>Testimonials</h2>
+          <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6'>
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className='p-6 border rounded-lg'>
+                <div className='flex items-center gap-2 mb-4'>
+                  <div className='w-10 h-10 rounded-full bg-gray-200'></div>
+                  <div>
+                    <p className='font-semibold'>Customer Name</p>
+                    <div className='flex gap-1'>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <span key={star}>⭐</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p>Testimonial content goes here</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id='faqs' className='py-10'>
+          <h2 className='text-3xl font-bold text-center mb-10'>FAQ</h2>
+          <div className='flex flex-col gap-4 max-w-2xl mx-auto'>
+            {[1, 2, 3].map((i) => (
+              <div key={i} className='p-4 border rounded-lg'>
+                <h3 className='font-semibold mb-2'>Question {i}?</h3>
+                <p>Answer goes here</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section id='pricing' className='py-20 text-center'>
+          <div className='max-w-2xl mx-auto'>
+            <h2 className='text-3xl font-bold mb-6'>Ready to get started?</h2>
+            <button className='bg-blue-600 text-white px-8 py-3 rounded-lg'>
+              Start Free Trial
+            </button>
+          </div>
+        </section>
       </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+
+      <footer className='bg-gray-100 py-8'>
+        <div className='max-w-6xl mx-auto px-4 flex justify-between items-center'>
+          <div className='flex gap-6'>
+            <a href='#features'>Features</a>
+            <a href='#pricing'>Pricing</a>
+            <a href='#how-it-works'>How it Works</a>
+            <a href='#faqs'>FAQs</a>
+          </div>
+          <div className='flex gap-4'>
+            <a href='#' aria-label='Twitter'>
+              X
+            </a>
+            <a href='#' aria-label='Facebook'>
+              F
+            </a>
+            <a href='#' aria-label='Instagram'>
+              I
+            </a>
+          </div>
+        </div>
       </footer>
     </div>
   );
