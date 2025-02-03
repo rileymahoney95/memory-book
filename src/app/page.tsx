@@ -6,6 +6,9 @@ import {
   SOLUTION,
 } from '@/constants/landing-page-copy';
 import CTAButton from './components/buttons/cta-button';
+import Link from 'next/link';
+
+const EXAMPLE_MEMORIAL_ID = 'example-123';
 
 export default function Home() {
   return (
@@ -28,6 +31,33 @@ export default function Home() {
               keepsake book.
             </p>
             <CTAButton />
+          </div>
+        </section>
+
+        {/* Example Memorial Section */}
+        <section className='py-10 border-t'>
+          <h2 className='text-3xl font-bold text-center mb-6'>
+            See It In Action
+          </h2>
+          <div className='max-w-2xl mx-auto text-center'>
+            <p className='text-lg mb-6'>
+              Explore our example memorial to see how MemoryBook helps preserve
+              and share precious memories.
+            </p>
+            <div className='flex justify-center gap-4'>
+              <Link
+                href={`/memorial/${EXAMPLE_MEMORIAL_ID}`}
+                className='px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors'
+              >
+                View Example Memorial
+              </Link>
+              <Link
+                href={`/memorial/${EXAMPLE_MEMORIAL_ID}/media`}
+                className='px-4 py-2 border border-blue-500 text-blue-500 rounded-lg hover:bg-blue-50 transition-colors'
+              >
+                Browse Media Gallery
+              </Link>
+            </div>
           </div>
         </section>
 
