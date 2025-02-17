@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { MediaMetadataRecord } from '@/lib/dynamo/types';
+import { MediaMetadataRecord } from '@/lib/dynamo/types/media-metadata.record';
 
 interface MediaDisplayProps {
   metadata: MediaMetadataRecord;

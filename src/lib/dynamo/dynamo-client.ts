@@ -5,7 +5,7 @@ import {
   QueryCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
-import { MediaMetadataRecord } from './types';
+import { MediaMetadataRecord } from './types/media-metadata.record';
 
 export class DynamoMediaMetadata {
   private client: DynamoDBDocumentClient;
