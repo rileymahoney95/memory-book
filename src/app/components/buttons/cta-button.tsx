@@ -31,7 +31,7 @@ export default function CTAButton() {
       className='bg-blue-600 text-white px-6 py-2 rounded-lg'
       onClick={handleClick}
     >
-      Buy Now
+      Get started
     </button>
   );
 }

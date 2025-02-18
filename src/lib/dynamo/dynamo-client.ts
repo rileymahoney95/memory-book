@@ -61,14 +61,19 @@ export class DynamoMediaMetadata {
       processingStatus: 'pending',
     };
 
-    await this.client.send(
-      new PutCommand({
-        TableName: this.tableName,
-        Item: record,
-      })
-    );
-
-    return record;
+    try {
+      await this.client.send(
+        new PutCommand({
+          TableName: this.tableName,
+          Item: record,
+        })
+      );
+      return record;
+    } catch (error) {
+      console.error('DynamoDB Error:', error);
+      console.error('Record being inserted:', JSON.stringify(record, null, 2));
+      throw error;
+    }
   }
 
   async getMediaByMemorial(memorialId: string, limit = 20, lastKey?: any) {
