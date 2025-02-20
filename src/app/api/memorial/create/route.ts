@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
-import { DynamoMediaMetadata } from '@/lib/dynamo/dynamo-client';
+import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 
 export async function POST(request: Request) {
   try {
@@ -17,8 +17,8 @@ export async function POST(request: Request) {
       type: 'memorial',
     };
 
-    const dynamo = new DynamoMediaMetadata();
-    await dynamo.createMediaRecord(memorial);
+    const dynamo = new DynamoMemorialsClient();
+    await dynamo.createMemorial(memorial);
 
     return NextResponse.json({ memorialId }, { status: 201 });
   } catch (error) {

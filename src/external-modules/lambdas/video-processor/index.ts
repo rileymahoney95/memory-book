@@ -4,13 +4,13 @@ import {
   GetObjectCommand,
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
-import { DynamoMediaMetadata } from '@/lib/dynamo/dynamo-client';
+import { DynamoMediaClient } from '@/lib/dynamo/dynamo-client';
 import ffmpeg from 'fluent-ffmpeg';
 import { createWriteStream } from 'fs';
 import { join } from 'path';
 
 const s3Client = new S3Client({});
-const dynamoClient = new DynamoMediaMetadata();
+const dynamoClient = new DynamoMediaClient();
 
 export const handler = async (event: S3Event) => {
   for (const record of event.Records) {
@@ -99,7 +99,7 @@ export const handler = async (event: S3Event) => {
         height: number;
         duration: number;
       }>((resolve, reject) => {
-        ffmpeg.ffprobe(inputPath, (err, metadata) => {
+        ffmpeg.ffprobe(inputPath, (err: any, metadata: any) => {
           if (err) reject(err);
           const { width, height } = metadata.streams[0];
           const duration = metadata.format.duration || 0;
@@ -109,12 +109,16 @@ export const handler = async (event: S3Event) => {
 
       // Update DynamoDB
       const [, memorialId, , , filename] = key.split('/');
+      const mediaId = `MEDIA#${Date.now()}#${filename}`;
+
       await dynamoClient.updateProcessingStatus(
         memorialId,
-        `MEDIA#${Date.now()}#${filename}`,
+        mediaId,
         'completed',
         {
-          ...metadata,
+          width: metadata.width,
+          height: metadata.height,
+          duration: metadata.duration,
           thumbnailKey: `thumbnails/${key.replace('.mp4', '.jpg')}`,
           processedKey: `processed/${key}`,
         }

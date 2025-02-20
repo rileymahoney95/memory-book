@@ -1,9 +1,9 @@
-import { MediaMetadataRecord } from './media-metadata.record';
-
 /* 
 Partition Key: id
 Sort Key: customerSlug
 */
+
+import { MediaRecord } from './media.record';
 
 export interface MemorialRecord {
   /** A unique identifier for the memorial page (could be a UUID) */
@@ -23,10 +23,10 @@ export interface MemorialRecord {
   
   /** Flag to indicate whether the memorial page is public or private */
   isPublic: boolean;
-  
+
   /** Optionally, you can store a list of media items (or manage media in a separate table) */
-  media?: MediaMetadataRecord[];
-  
+  media?: MediaRecord[];
+
   /** Timestamps for record creation and (optionally) updates */
   createdAt: string;
   updatedAt?: string;
