@@ -1,8 +1,8 @@
-import { DynamoMediaMetadata } from '@/lib/dynamo/dynamo-client';
-import MediaDisplay from '@/app/components/media-display/media-display';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { redirect } from 'next/navigation';
+import { DynamoMediaClient } from '@/lib/dynamo/media-client';
+import MediaDisplay from '@/app/components/media-display/media-display';
 import Link from 'next/link';
 
 export default async function MediaGalleryPage({
@@ -16,9 +16,8 @@ export default async function MediaGalleryPage({
   }
 
   const { id } = await params;
-
   const memorialId = String(id);
-  const dynamoClient = new DynamoMediaMetadata();
+  const dynamoClient = new DynamoMediaClient();
   const response = await dynamoClient.getMediaByMemorial(memorialId);
   const items = response.items;
 
@@ -41,7 +40,7 @@ export default async function MediaGalleryPage({
       ) : (
         <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
           {items.map((item, index) => (
-            <div key={item.SK} className='aspect-video'>
+            <div key={item.mediaId} className='aspect-video'>
               <MediaDisplay
                 metadata={item}
                 priority={index < 6}

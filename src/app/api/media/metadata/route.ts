@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { DynamoMediaMetadata } from '@/lib/dynamo/dynamo-client';
+import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { memorialId, key, mediaType, contentType, fileSize } = body;
 
-    const dynamo = new DynamoMediaMetadata();
+    const dynamo = new DynamoMediaClient();
     const record = await dynamo.createMediaRecord({
       memorialId,
       userId: session.user.email,

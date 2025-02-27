@@ -1,10 +1,10 @@
 'use client';
 
 import Image from 'next/image';
-import { MediaMetadataRecord } from '@/lib/dynamo/types/media-metadata.record';
+import { MediaRecord } from '@/lib/dynamo/types/media.record';
 
 interface MediaDisplayProps {
-  metadata: MediaMetadataRecord;
+  metadata: MediaRecord;
   priority?: boolean;
   className?: string;
 }
@@ -35,7 +35,7 @@ export default function MediaDisplay({
           loader={imageLoader}
           unoptimized // Disable Next.js image optimization since we're using S3
           src={imageUrl}
-          alt={metadata.originalFilename}
+          alt={metadata.originalFileName}
           fill
           className='object-cover rounded-lg'
           priority={priority}
@@ -58,7 +58,7 @@ export default function MediaDisplay({
             loader={imageLoader}
             unoptimized // Disable Next.js image optimization
             src={thumbnailUrl}
-            alt={metadata.originalFilename}
+            alt={metadata.originalFileName}
             fill
             className='object-cover rounded-lg'
             priority={priority}
