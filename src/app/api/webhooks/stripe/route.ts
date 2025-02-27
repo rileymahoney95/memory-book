@@ -26,7 +26,10 @@ export async function POST(request: Request) {
   // Handle the event
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session;
-    console.log('Received checkout.session.completed event:', JSON.stringify(session, null, 2));
+    console.log(
+      'Received checkout.session.completed event:',
+      JSON.stringify(session, null, 2)
+    );
 
     if (session.metadata?.memorialId) {
       const memorialsClient = new DynamoMemorialsClient();
@@ -45,7 +48,10 @@ export async function POST(request: Request) {
           );
         }
 
-        console.log('Current memorial state:', JSON.stringify(memorial, null, 2));
+        console.log(
+          'Current memorial state:',
+          JSON.stringify(memorial, null, 2)
+        );
 
         // Prepare payment info
         const paymentInfo = {
@@ -56,7 +62,10 @@ export async function POST(request: Request) {
           planId: session.metadata.planId,
         };
 
-        console.log('Updating memorial with payment info:', JSON.stringify(paymentInfo, null, 2));
+        console.log(
+          'Updating memorial with payment info:',
+          JSON.stringify(paymentInfo, null, 2)
+        );
 
         // Update the memorial with payment info
         await memorialsClient.updateMemorial(session.metadata.memorialId, {
@@ -80,7 +89,9 @@ export async function POST(request: Request) {
         );
       }
     } else {
-      console.warn('Received checkout.session.completed event without memorialId in metadata');
+      console.warn(
+        'Received checkout.session.completed event without memorialId in metadata'
+      );
     }
   }
 

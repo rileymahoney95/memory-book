@@ -6,9 +6,11 @@ export default function MemorialLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div>
+    <div className='min-h-screen bg-gray-50'>
       <MemorialNav />
-      {children}
+      <div className='pt-6 pb-12'>
+        {children}
+      </div>
     </div>
   );
 }
