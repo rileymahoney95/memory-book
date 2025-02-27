@@ -1,20 +1,27 @@
 import { NextResponse } from 'next/server';
-import { v4 as uuidv4 } from 'uuid';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const memorialId = uuidv4();
+    const memorialId = crypto.randomUUID();
 
     const memorial = {
-      PK: `MEMORIAL#${memorialId}`,
-      SK: `METADATA#${memorialId}`,
-      id: memorialId,
-      ...body,
+      memorialId,
+      name: body.name || '',
+      ownerUserId: body.ownerUserId,
+      slug: body.slug || body.name?.toLowerCase().replace(/\s+/g, '-') || '',
       createdAt: new Date().toISOString(),
-      isPublic: false,
-      type: 'memorial',
+      status: 'active',
+      visibility: 'private',
+      serviceDate: body.serviceDate || null,
+      location: body.location || null,
+      serviceUrl: body.serviceUrl || null,
+      dateOfBirth: body.dateOfBirth || null,
+      dateOfDeath: body.dateOfDeath || null,
+      shortBio: body.shortBio || null,
+      memorialType: body.memorialType || 'virtual',
+      paymentInfo: null,
     };
 
     const dynamo = new DynamoMemorialsClient();

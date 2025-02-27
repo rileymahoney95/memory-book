@@ -1,33 +1,43 @@
-/* 
-Partition Key: id
-Sort Key: customerSlug
-*/
-
-import { MediaRecord } from './media.record';
+interface PaymentInfo {
+  paymentId: string;
+  paymentAmount: number | null;
+  paymentDate: string;
+  paymentStatus: string;
+  planId: string;
+}
 
 export interface MemorialRecord {
-  /** A unique identifier for the memorial page (could be a UUID) */
-  id: string;
-  
-  /** Reference to the customer’s slug to associate the memorial with a customer */
-  customerSlug: string;
-  
-  /** Title of the memorial (e.g., "In Loving Memory of John Doe") */
-  title: string;
-  
-  /** The obituary text or main description of the memorial */
-  obituary: string;
-  
-  /** Service information, such as dates, times, and locations */
-  serviceInfo?: string;
-  
-  /** Flag to indicate whether the memorial page is public or private */
-  isPublic: boolean;
+  /** Primary key for the memorial */
+  memorialId: string;
 
-  /** Optionally, you can store a list of media items (or manage media in a separate table) */
-  media?: MediaRecord[];
+  /** Memorial details */
+  name: string;
+  memorialType: string;
+  memorialUrl?: string;
+  memorialPhoto?: string;
 
-  /** Timestamps for record creation and (optionally) updates */
+  /** Dates */
+  dateOfBirth: string;
+  dateOfDeath: string;
+
+  /** Content */
+  shortBio?: string;
+
+  /** Ownership and access */
+  ownerUserId: string;
+  slug: string;
+
+  /** Status and visibility */
+  status: 'active' | 'archived';
+  visibility: 'public' | 'private' | 'deleted';
+
+  /** Service information */
+  serviceDate?: string;
+  location?: string;
+  serviceUrl?: string;
+
+  /** Record metadata */
   createdAt: string;
-  updatedAt?: string;
+
+  paymentInfo?: PaymentInfo;
 }

@@ -16,9 +16,7 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
     this.tableName = process.env.DYNAMO_MEMORIALS_TABLE_NAME || 'Memorials';
   }
 
-  async createMemorial(
-    memorial: Omit<MemorialRecord, 'createdAt'>
-  ): Promise<MemorialRecord> {
+  async createMemorial(memorial: MemorialRecord): Promise<MemorialRecord> {
     const record: MemorialRecord = {
       ...memorial,
       createdAt: new Date().toISOString(),
@@ -62,29 +60,50 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
 
   async updateMemorial(
     memorialId: string,
-    updates: Partial<Omit<MemorialRecord, 'id' | 'createdAt'>>
+    updates: Partial<Omit<MemorialRecord, 'memorialId' | 'createdAt' | 'type'>>
   ): Promise<void> {
+    console.log('Updating memorial with ID:', memorialId);
+    console.log('Update payload:', JSON.stringify(updates, null, 2));
+
+    // Filter out undefined values to avoid DynamoDB errors
+    const filteredUpdates = Object.fromEntries(
+      Object.entries(updates).filter(([_, value]) => value !== undefined)
+    );
+
+    if (Object.keys(filteredUpdates).length === 0) {
+      console.warn('No valid updates to apply');
+      return;
+    }
+
     const updateExpression =
       'SET ' +
-      Object.keys(updates)
+      Object.keys(filteredUpdates)
         .map((key) => `#${key} = :${key}`)
         .join(', ');
 
-    await this.client.send(
-      new UpdateCommand({
-        TableName: this.tableName,
-        Key: { memorialId },
-        UpdateExpression: updateExpression,
-        ExpressionAttributeNames: Object.keys(updates).reduce(
-          (acc, key) => ({ ...acc, [`#${key}`]: key }),
-          {}
-        ),
-        ExpressionAttributeValues: Object.entries(updates).reduce(
-          (acc, [key, value]) => ({ ...acc, [`:${key}`]: value }),
-          {}
-        ),
-      })
-    );
+    const params = {
+      TableName: this.tableName,
+      Key: { memorialId },
+      UpdateExpression: updateExpression,
+      ExpressionAttributeNames: Object.keys(filteredUpdates).reduce(
+        (acc, key) => ({ ...acc, [`#${key}`]: key }),
+        {}
+      ),
+      ExpressionAttributeValues: Object.entries(filteredUpdates).reduce(
+        (acc, [key, value]) => ({ ...acc, [`:${key}`]: value }),
+        {}
+      ),
+    };
+
+    console.log('DynamoDB update params:', JSON.stringify(params, null, 2));
+
+    try {
+      await this.client.send(new UpdateCommand(params));
+      console.log('Memorial update successful');
+    } catch (error) {
+      console.error('DynamoDB update error:', error);
+      throw error;
+    }
   }
 
   async deleteMemorial(memorialId: string): Promise<void> {

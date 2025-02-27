@@ -18,12 +18,18 @@ export default function CreateMemorialForm({
     setIsSubmitting(true);
 
     const formData = new FormData(e.currentTarget);
+    const nameOfLovedOne = formData.get('nameOfLovedOne') as string;
+
     const memorialData = {
-      nameOfLovedOne: formData.get('nameOfLovedOne'),
-      birthDate: formData.get('birthDate'),
-      deathDate: formData.get('deathDate'),
+      name: nameOfLovedOne,
+      dateOfBirth: formData.get('birthDate'),
+      dateOfDeath: formData.get('deathDate'),
       shortBio: formData.get('shortBio'),
-      ownerId: userId,
+      ownerUserId: userId,
+      slug: nameOfLovedOne.toLowerCase().replace(/\s+/g, '-'),
+      status: 'active' as const,
+      visibility: 'private' as const,
+      memorialType: 'virtual',
     };
 
     try {
