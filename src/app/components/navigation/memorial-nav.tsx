@@ -3,44 +3,60 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const EXAMPLE_MEMORIAL_ID = 'example-123';
-
 export default function MemorialNav() {
   const pathname = usePathname();
 
+  // Extract the memorial ID from the pathname
+  // Pattern: /memorial/{id} or /memorial/{id}/media or /memorial/{id}/media/upload
+  const memorialIdMatch = pathname.match(/\/memorial\/([^\/]+)/);
+  const memorialId = memorialIdMatch ? memorialIdMatch[1] : '';
+
+  if (!memorialId) {
+    return null; // Don't render navigation if we can't determine the memorial ID
+  }
+
   return (
-    <nav className='bg-white shadow-sm'>
-      <div className='max-w-7xl mx-auto px-4'>
-        <div className='flex space-x-8'>
+    <nav className='bg-white border-b border-gray-200 shadow-sm'>
+      <div className='max-w-7xl mx-auto px-6'>
+        <div className='flex overflow-x-auto no-scrollbar'>
           <Link
-            href={`/memorial/${EXAMPLE_MEMORIAL_ID}`}
-            className={`px-3 py-2 text-sm font-medium ${
-              pathname === `/memorial/${EXAMPLE_MEMORIAL_ID}`
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
+            href={`/memorial/${memorialId}`}
+            className={`px-5 py-4 text-sm font-medium whitespace-nowrap transition-colors relative ${
+              pathname === `/memorial/${memorialId}`
+                ? 'text-blue-600'
+                : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Overview
+            <span>Overview</span>
+            {pathname === `/memorial/${memorialId}` && (
+              <span className='absolute bottom-0 left-0 w-full h-0.5 bg-blue-600'></span>
+            )}
           </Link>
           <Link
-            href={`/memorial/${EXAMPLE_MEMORIAL_ID}/media`}
-            className={`px-3 py-2 text-sm font-medium ${
-              pathname.includes('/media')
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
+            href={`/memorial/${memorialId}/media`}
+            className={`px-5 py-4 text-sm font-medium whitespace-nowrap transition-colors relative ${
+              pathname.includes('/media') && !pathname.includes('/upload')
+                ? 'text-blue-600'
+                : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Media Gallery
+            <span>Memory Wall</span>
+            {pathname.includes('/media') && !pathname.includes('/upload') && (
+              <span className='absolute bottom-0 left-0 w-full h-0.5 bg-blue-600'></span>
+            )}
           </Link>
           <Link
-            href={`/memorial/${EXAMPLE_MEMORIAL_ID}/media/upload`}
-            className={`px-3 py-2 text-sm font-medium ${
+            href={`/memorial/${memorialId}/media/upload`}
+            className={`px-5 py-4 text-sm font-medium whitespace-nowrap transition-colors relative ${
               pathname.includes('/media/upload')
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
+                ? 'text-blue-600'
+                : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Upload Media
+            <span>Share a Memory</span>
+            {pathname.includes('/media/upload') && (
+              <span className='absolute bottom-0 left-0 w-full h-0.5 bg-blue-600'></span>
+            )}
           </Link>
         </div>
       </div>
