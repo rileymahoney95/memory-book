@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 
+// Store the stripe promise outside component to avoid recreation
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
 );
@@ -29,14 +29,16 @@ interface PaymentFormProps {
 }
 
 export default function PaymentForm({ userId, memorialId }: PaymentFormProps) {
-  const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState(PLANS[0]);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleCheckout = async () => {
     setIsLoading(true);
+    setErrorMessage(null);
 
     try {
+      console.log('Fetching checkout session...');
       const response = await fetch('/api/payment/create-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -47,16 +49,38 @@ export default function PaymentForm({ userId, memorialId }: PaymentFormProps) {
         }),
       });
 
-      const { sessionId } = await response.json();
+      const data = await response.json();
+      console.log('Response data:', data);
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to create checkout session');
+      }
+
+      const { sessionId } = data;
+      console.log('Session ID:', sessionId);
+
       const stripe = await stripePromise;
+      console.log('Stripe loaded:', !!stripe);
 
-      if (!stripe) throw new Error('Stripe failed to load');
+      if (!stripe) {
+        throw new Error('Stripe failed to load. Check your publishable key.');
+      }
 
+      console.log('Redirecting to checkout...');
+      // Use window.location for fallback redirect if redirectToCheckout fails
       const { error } = await stripe.redirectToCheckout({ sessionId });
-      if (error) throw error;
+
+      if (error) {
+        console.error('Stripe redirect error:', error);
+        throw error;
+      }
     } catch (error) {
       console.error('Payment error:', error);
-      // Add error handling UI here
+      setErrorMessage(
+        error instanceof Error ? error.message : 'An unknown error occurred'
+      );
+
+      // Display the error to the user
     } finally {
       setIsLoading(false);
     }
@@ -87,6 +111,12 @@ export default function PaymentForm({ userId, memorialId }: PaymentFormProps) {
         ))}
       </div>
 
+      {errorMessage && (
+        <div className='p-4 mb-4 text-sm text-red-700 bg-red-100 rounded-lg'>
+          Error: {errorMessage}
+        </div>
+      )}
+
       <button
         onClick={handleCheckout}
         disabled={isLoading}
@@ -96,6 +126,11 @@ export default function PaymentForm({ userId, memorialId }: PaymentFormProps) {
           ? 'Processing...'
           : `Continue with ${selectedPlan.name} Plan`}
       </button>
+
+      <div className='text-xs text-gray-500 mt-4'>
+        Payment secured by Stripe. Your publishable key:{' '}
+        {process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.substring(0, 12)}...
+      </div>
     </div>
   );
 }

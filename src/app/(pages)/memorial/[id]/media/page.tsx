@@ -24,7 +24,7 @@ export default async function MediaGalleryPage({
   return (
     <div className='max-w-7xl mx-auto p-6'>
       <div className='flex justify-between items-center mb-8'>
-        <h1 className='text-2xl font-bold'>Media Gallery</h1>
+        <h1 className='text-2xl font-bold'>Memory Wall</h1>
         <Link
           href={`/memorial/${memorialId}/media/upload`}
           className='px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors'
