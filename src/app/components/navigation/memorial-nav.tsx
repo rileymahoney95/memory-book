@@ -40,7 +40,7 @@ export default function MemorialNav() {
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            <span>Media Gallery</span>
+            <span>Memory Wall</span>
             {pathname.includes('/media') && !pathname.includes('/upload') && (
               <span className='absolute bottom-0 left-0 w-full h-0.5 bg-blue-600'></span>
             )}
@@ -53,7 +53,7 @@ export default function MemorialNav() {
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            <span>Upload Media</span>
+            <span>Share a Memory</span>
             {pathname.includes('/media/upload') && (
               <span className='absolute bottom-0 left-0 w-full h-0.5 bg-blue-600'></span>
             )}

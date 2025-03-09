@@ -278,5 +278,80 @@ export class S3MediaStorage {
     return getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
   }
 
-  // Additional methods will be added in the next code block...
+  async createMemorialPhotoUpload(
+    memorialId: string,
+    userId: string,
+    filename: string,
+    contentType: string,
+    isMainPhoto: boolean = true,
+    coverIndex?: number
+  ) {
+    // Generate a key specific to memorial photos
+    let key;
+    if (isMainPhoto) {
+      key = `memorials/${memorialId}/profile/main-${Date.now()}.${filename
+        .split('.')
+        .pop()}`;
+    } else {
+      key = `memorials/${memorialId}/covers/cover-${coverIndex}-${Date.now()}.${filename
+        .split('.')
+        .pop()}`;
+    }
+
+    const { url, fields } = await createPresignedPost(this.s3Client, {
+      Bucket: this.bucket,
+      Key: key,
+      Conditions: [
+        ['content-length-range', 0, FILE_SIZE_LIMITS.image], // Using image size limit
+        ['eq', '$Content-Type', contentType],
+      ],
+      Expires: 3600, // 1 hour
+    });
+
+    return {
+      url,
+      fields,
+      key,
+    };
+  }
+
+  async getMemorialPhotos(
+    memorialId: string
+  ): Promise<{ mainPhoto?: string; coverPhotos: string[] }> {
+    const command = new ListObjectsV2Command({
+      Bucket: this.bucket,
+      Prefix: `memorials/${memorialId}/`,
+    });
+
+    const response = await this.s3Client.send(command);
+
+    let mainPhoto: string | undefined;
+    const coverPhotos: string[] = [];
+
+    // Process the files and organize them
+    for (const obj of response.Contents || []) {
+      const key = obj.Key!;
+
+      if (key.includes('/profile/main-')) {
+        // Get signed URL for main photo
+        mainPhoto = await this.getSignedDownloadUrl(key);
+      } else if (key.includes('/covers/cover-')) {
+        // Get signed URLs for cover photos and sort them by index
+        const signedUrl = await this.getSignedDownloadUrl(key);
+        coverPhotos.push(signedUrl);
+      }
+    }
+
+    // Sort cover photos by index (extracted from the filename)
+    coverPhotos.sort((a, b) => {
+      const indexA = parseInt(a.split('cover-')[1].split('-')[0], 10);
+      const indexB = parseInt(b.split('cover-')[1].split('-')[0], 10);
+      return indexA - indexB;
+    });
+
+    return {
+      mainPhoto,
+      coverPhotos,
+    };
+  }
 }

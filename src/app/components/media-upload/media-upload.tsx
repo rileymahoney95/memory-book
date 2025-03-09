@@ -166,7 +166,7 @@ export default function MediaUpload({
         disabled={isUploading}
         className='px-4 py-2 bg-blue-500 text-white rounded-lg disabled:opacity-50'
       >
-        {isUploading ? 'Uploading...' : 'Upload Media'}
+        {isUploading ? 'Uploading...' : 'Share a Memory'}
       </button>
       {isUploading && (
         <div className='mt-2'>

@@ -15,6 +15,9 @@ export interface MemorialRecord {
   memorialType: string;
   memorialUrl?: string;
   memorialPhoto?: string;
+  memorialPhotoKey?: string; // S3 key for main photo
+  coverPhotos?: string[]; // Array of signed URLs for cover photos
+  coverPhotoKeys?: string[]; // Array of S3 keys for cover photos
 
   /** Dates */
   dateOfBirth: string;
@@ -22,6 +25,7 @@ export interface MemorialRecord {
 
   /** Content */
   shortBio?: string;
+  obituary?: string; // New field for obituary
 
   /** Ownership and access */
   ownerUserId: string;
@@ -35,6 +39,7 @@ export interface MemorialRecord {
   serviceDate?: string;
   location?: string;
   serviceUrl?: string;
+  serviceCaption?: string; // New field for service caption
 
   /** Record metadata */
   createdAt: string;

@@ -8,9 +8,7 @@ export default function MemorialLayout({
   return (
     <div className='min-h-screen bg-gray-50'>
       <MemorialNav />
-      <div className='pt-6 pb-12'>
-        {children}
-      </div>
+      <div className='pt-6 pb-12'>{children}</div>
     </div>
   );
 }
