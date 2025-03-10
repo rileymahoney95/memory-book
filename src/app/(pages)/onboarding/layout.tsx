@@ -13,19 +13,5 @@ export default async function OnboardingLayout({
     redirect('/signup');
   }
 
-  return (
-    <div className='min-h-screen bg-gray-50'>
-      <nav className='bg-white shadow-sm'>
-        <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'>
-          <div className='flex justify-between h-16 items-center'>
-            <div className='font-semibold'>MemoryBook</div>
-            <div className='text-sm text-gray-500'>
-              Signed in as {session.user.email}
-            </div>
-          </div>
-        </div>
-      </nav>
-      {children}
-    </div>
-  );
+  return <div className='min-h-screen bg-gray-50'>{children}</div>;
 }

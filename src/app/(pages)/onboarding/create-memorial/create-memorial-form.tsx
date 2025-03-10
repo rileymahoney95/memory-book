@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import MemorialPhotoUpload from '@/app/components/memorial-photo-upload/memorial-photo-upload';
+import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 
 interface CreateMemorialFormProps {
   userId: string;
@@ -14,14 +15,15 @@ export default function CreateMemorialForm({
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
+
   const [memorialId, setMemorialId] = useState<string | null>(null);
   const [mainPhotoUrl, setMainPhotoUrl] = useState<string | null>(null);
   const [coverPhotoUrls, setCoverPhotoUrls] = useState<string[]>([]);
-  const [memorialDetails, setMemorialDetails] = useState<any>(null);
+  const [memorialDetails, setMemorialDetails] =
+    useState<Partial<MemorialRecord> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploadsInProgress, setUploadsInProgress] = useState(0);
 
-  // New state for service information
   const [serviceCaption, setServiceCaption] = useState('');
   const [serviceDate, setServiceDate] = useState('');
   const [locationName, setLocationName] = useState('');
@@ -46,11 +48,11 @@ export default function CreateMemorialForm({
     const formData = new FormData(e.currentTarget);
     const nameOfLovedOne = formData.get('nameOfLovedOne') as string;
 
-    const memorialData = {
+    const memorialData: Partial<MemorialRecord> = {
       name: nameOfLovedOne,
-      dateOfBirth: formData.get('birthDate'),
-      dateOfDeath: formData.get('deathDate'),
-      shortBio: formData.get('shortBio'),
+      dateOfBirth: formData.get('birthDate') as string,
+      dateOfDeath: formData.get('deathDate') as string,
+      shortBio: formData.get('shortBio') as string,
       ownerUserId: userId,
       slug: nameOfLovedOne.toLowerCase().replace(/\s+/g, '-'),
       status: 'active' as const,
@@ -111,7 +113,6 @@ export default function CreateMemorialForm({
     }
   };
 
-  // New function to handle service information submission
   const handleServiceInfoSubmit = async (
     e: React.FormEvent<HTMLFormElement>
   ) => {
@@ -242,7 +243,7 @@ export default function CreateMemorialForm({
     );
   }
 
-  // Step 2: Photo uploads (only shown after memorial is created)
+  // Step 2: Main and cover photos
   if (currentStep === 2) {
     return (
       <form
@@ -263,9 +264,6 @@ export default function CreateMemorialForm({
 
         <div className='mb-4'>
           <h2 className='text-xl font-bold'>Add Photos</h2>
-          <p className='text-gray-500'>
-            Add photos for {memorialDetails?.name}&apos;s memorial page
-          </p>
         </div>
 
         <div className='space-y-6'>

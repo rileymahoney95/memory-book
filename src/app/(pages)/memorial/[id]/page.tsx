@@ -51,6 +51,8 @@ export default async function MemorialPage({
     );
   }
 
+  console.log('memorial', memorial);
+
   // Check if the memorial is public or if the current user owns it
   const isOwner = session?.user?.id === memorial.ownerUserId;
   const isPublic = memorial.visibility === 'public';

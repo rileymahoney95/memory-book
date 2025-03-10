@@ -33,9 +33,16 @@ export const FILE_SIZE_LIMITS = {
 } as const;
 
 // Allowed MIME types
+
+// export const ALLOWED_MIME_TYPES = {
+//   image: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const,
+//   video: ['video/mp4', 'video/webm', 'video/quicktime'] as const,
+//   audio: ['audio/mpeg', 'audio/wav', 'audio/ogg'] as const,
+//   text: ['text/plain'] as const,
+// } as const;
 export const ALLOWED_MIME_TYPES = {
-  image: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const,
-  video: ['video/mp4', 'video/webm', 'video/quicktime'] as const,
-  audio: ['audio/mpeg', 'audio/wav', 'audio/ogg'] as const,
-  text: ['text/plain'] as const,
+  image: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as string[],
+  video: ['video/mp4', 'video/webm', 'video/quicktime'] as string[],
+  audio: ['audio/mpeg', 'audio/wav', 'audio/ogg'] as string[],
+  text: ['text/plain'] as string[],
 } as const;
