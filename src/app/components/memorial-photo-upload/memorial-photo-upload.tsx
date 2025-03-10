@@ -33,19 +33,15 @@ export default function MemorialPhotoUpload({
   const handleFileSelect = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    // Prevent any chance of form submission
+    // Prevent form submission
     event.preventDefault();
     event.stopPropagation();
 
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Get the exact content type from the file
-    const contentType = file.type;
-    console.log('contentType', contentType);
-
     // Validate file type
-    if (!ALLOWED_MIME_TYPES.image.includes(contentType)) {
+    if (!ALLOWED_MIME_TYPES.image.includes(file.type)) {
       onError?.('Only image files are allowed (JPEG, PNG, GIF)');
       return;
     }
@@ -76,7 +72,7 @@ export default function MemorialPhotoUpload({
         body: JSON.stringify({
           memorialId,
           filename: file.name,
-          contentType: contentType, // Ensure we're passing the exact content type
+          contentType: file.type,
           isMainPhoto,
           coverIndex,
         }),
@@ -92,7 +88,7 @@ export default function MemorialPhotoUpload({
       const formData = new FormData();
 
       // Important: Set Content-Type field first
-      formData.append('Content-Type', contentType);
+      formData.append('Content-Type', file.type);
 
       // Then add all the other fields from the presigned URL
       Object.entries(fields).forEach(([fieldName, value]) => {

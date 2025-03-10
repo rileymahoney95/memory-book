@@ -13,7 +13,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const memorialId = params.id;
+    const memorialId = await params.id;
 
     // Check if the user owns this memorial
     const dynamo = new DynamoMemorialsClient();
