@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
+import { MemorialVisibility } from '@/app/constants/memorial.constants';
+import { MemorialStatus } from '@/app/constants/memorial.constants';
 
 export async function POST(request: Request) {
   try {
@@ -8,12 +10,14 @@ export async function POST(request: Request) {
 
     const memorial = {
       memorialId,
-      name: body.name || '',
+      firstName: body.firstName || '',
+      middleName: body.middleName,
+      lastName: body.lastName || '',
       ownerUserId: body.ownerUserId,
       slug: body.slug || body.name?.toLowerCase().replace(/\s+/g, '-') || '',
       createdAt: new Date().toISOString(),
-      status: 'active',
-      visibility: 'private',
+      status: MemorialStatus.ACTIVE,
+      visibility: body.visibility || MemorialVisibility.PRIVATE,
       serviceDate: body.serviceDate || null,
       location: body.location || null,
       serviceUrl: body.serviceUrl || null,

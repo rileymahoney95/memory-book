@@ -1,3 +1,5 @@
+import { MemorialStatus, MemorialVisibility } from '@/app/constants/memorial.constants';
+
 interface PaymentInfo {
   paymentId: string;
   paymentAmount: number | null;
@@ -11,7 +13,9 @@ export interface MemorialRecord {
   memorialId: string;
 
   /** Memorial details */
-  name: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
   memorialType: string;
   memorialUrl?: string;
   memorialPhoto?: string;
@@ -32,8 +36,8 @@ export interface MemorialRecord {
   slug: string;
 
   /** Status and visibility */
-  status: 'active' | 'archived';
-  visibility: 'public' | 'private' | 'deleted';
+  status: MemorialStatus;
+  visibility: MemorialVisibility;
 
   /** Service information */
   serviceDate?: string;

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
+import { MemorialStatus } from '@/app/constants/memorial.constants';
+import { MemorialVisibility } from '@/app/constants/memorial.constants';
 
 // Initialize Stripe with the secret key
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -70,8 +72,8 @@ export async function POST(request: Request) {
         // Update the memorial with payment info
         await memorialsClient.updateMemorial(session.metadata.memorialId, {
           ...memorial,
-          visibility: 'public',
-          status: 'active',
+          visibility: MemorialVisibility.PUBLIC,
+          status: MemorialStatus.ACTIVE,
           paymentInfo,
         });
 

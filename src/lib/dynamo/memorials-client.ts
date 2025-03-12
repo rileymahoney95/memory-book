@@ -4,6 +4,7 @@ import {
   QueryCommand,
   UpdateCommand,
   DeleteCommand,
+  ScanCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { BaseDynamoClient } from './dynamo-client';
 import { MemorialRecord } from './types/memorial.record';
@@ -113,5 +114,58 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
         Key: { memorialId },
       })
     );
+  }
+
+  async searchMemorials(
+    firstName: string,
+    lastName: string
+  ): Promise<MemorialRecord[]> {
+    // Create a filter expression for the scan operation
+    const nameExpressions: string[] = [];
+    const expressionAttributeValues: Record<string, any> = {};
+    const expressionAttributeNames: Record<string, string> = {
+      '#visibility': 'visibility',
+    };
+
+    // We need to split the search into first and last name parts
+    if (firstName) {
+      nameExpressions.push('contains(#firstName, :firstName)');
+      expressionAttributeValues[':firstName'] = firstName;
+      expressionAttributeNames['#firstName'] = 'firstName';
+    }
+
+    if (lastName) {
+      nameExpressions.push('contains(#lastName, :lastName)');
+      expressionAttributeValues[':lastName'] = lastName;
+      expressionAttributeNames['#lastName'] = 'lastName';
+    }
+
+    // Always include visibility filter to return public memorials
+    expressionAttributeValues[':public'] = 'public';
+
+    // Construct a filter expression that handles all cases properly
+    let filterExpression: string;
+
+    if (nameExpressions.length > 0) {
+      // If we have name search criteria, combine them with OR and include visibility
+      filterExpression = `(${nameExpressions.join(
+        ' OR '
+      )}) AND #visibility = :public`;
+    } else {
+      // If we only have visibility criteria
+      filterExpression = '#visibility = :public';
+    }
+
+    // Create the scan command
+    const command = new ScanCommand({
+      TableName: this.tableName,
+      FilterExpression: filterExpression,
+      ExpressionAttributeNames: expressionAttributeNames,
+      ExpressionAttributeValues: expressionAttributeValues,
+    });
+
+    // Execute the scan
+    const response = await this.client.send(command);
+    return response.Items as MemorialRecord[];
   }
 }
