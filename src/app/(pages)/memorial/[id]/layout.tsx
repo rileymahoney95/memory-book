@@ -12,7 +12,8 @@ export default async function MemorialLayout({
 }) {
   // Fetch the memorial data to use in the layout
   const memorialsClient = new DynamoMemorialsClient();
-  const memorial = await memorialsClient.getMemorial(params.id);
+  const memorialId = await params.id;
+  const memorial = await memorialsClient.getMemorial(memorialId);
 
   // Handle case where memorial doesn't exist
   if (!memorial) {

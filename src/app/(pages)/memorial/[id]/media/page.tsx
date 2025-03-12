@@ -2,8 +2,11 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { redirect } from 'next/navigation';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
-import MediaDisplay from '@/app/components/media-display/media-display';
 import Link from 'next/link';
+import MediaGalleryClient from './media-gallery-client';
+
+// Number of items to load initially
+const INITIAL_ITEMS_LIMIT = 12;
 
 export default async function MediaGalleryPage({
   params,
@@ -18,8 +21,12 @@ export default async function MediaGalleryPage({
   const { id } = await params;
   const memorialId = String(id);
   const dynamoClient = new DynamoMediaClient();
-  const response = await dynamoClient.getMediaByMemorial(memorialId);
+  const response = await dynamoClient.getMediaByMemorial(
+    memorialId,
+    INITIAL_ITEMS_LIMIT
+  );
   const items = response.items;
+  const hasMore = !!response.lastKey;
 
   return (
     <div className='max-w-7xl mx-auto p-6'>
@@ -38,17 +45,11 @@ export default async function MediaGalleryPage({
           No media uploaded yet
         </div>
       ) : (
-        <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
-          {items.map((item, index) => (
-            <div key={item.mediaId} className='aspect-video'>
-              <MediaDisplay
-                metadata={item}
-                priority={index < 6}
-                className='h-full'
-              />
-            </div>
-          ))}
-        </div>
+        <MediaGalleryClient
+          initialItems={items}
+          memorialId={memorialId}
+          hasMore={hasMore}
+        />
       )}
     </div>
   );
