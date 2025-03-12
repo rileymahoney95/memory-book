@@ -5,7 +5,6 @@ import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDate } from '@/lib/utils/date-formatter';
-import { headers } from 'next/headers';
 
 export default async function MemorialPage({
   params,
@@ -27,7 +26,7 @@ export default async function MemorialPage({
 
   if (!memorial) {
     return (
-      <div className='container mx-auto py-10 text-center'>
+      <div className='text-center'>
         <h1 className='text-2xl font-bold mb-4'>Memorial Not Found</h1>
         <p className='mb-6'>The requested memorial could not be found.</p>
 
@@ -51,15 +50,13 @@ export default async function MemorialPage({
     );
   }
 
-  console.log('memorial', memorial);
-
   // Check if the memorial is public or if the current user owns it
   const isOwner = session?.user?.id === memorial.ownerUserId;
   const isPublic = memorial.visibility === 'public';
 
   if (!isPublic && !isOwner) {
     return (
-      <div className='container mx-auto py-10 text-center'>
+      <div className='text-center'>
         <h1 className='text-2xl font-bold mb-4'>Access Denied</h1>
         <p>You don&apos;t have permission to view this memorial.</p>
       </div>
@@ -74,18 +71,8 @@ export default async function MemorialPage({
   );
   const recentMedia = mediaResponse.items || [];
 
-  // Add the cover photo as a background style if available
-  const coverPhoto = memorial.coverPhotos?.[0];
-  const coverPhotoStyle = coverPhoto
-    ? {
-        backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.7)), url('${coverPhoto}')`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }
-    : {};
-
   return (
-    <div className='max-w-4xl mx-auto py-10 px-4 sm:px-6 lg:px-8'>
+    <>
       {paymentSuccessful && (
         <div className='bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6'>
           <p className='font-bold'>Thank you for your payment!</p>
@@ -93,48 +80,12 @@ export default async function MemorialPage({
         </div>
       )}
 
-      {/* Memorial Header */}
-      <div
-        className='text-center mb-10 py-16 px-8 rounded-lg'
-        style={coverPhoto ? coverPhotoStyle : {}}
-      >
-        <div
-          className={`relative w-32 h-32 mx-auto mb-4 rounded-full overflow-hidden bg-white ${
-            coverPhoto ? 'border-4 border-white shadow-lg' : ''
-          }`}
-        >
-          {memorial.memorialPhoto ? (
-            <Image
-              src={memorial.memorialPhoto}
-              alt={memorial.name || ''}
-              fill
-              className='object-cover'
-              sizes='(max-width: 768px) 100vw, 128px'
-            />
-          ) : (
-            <div className='w-full h-full flex items-center justify-center bg-gray-200'>
-              <span className='text-gray-400'>No Photo</span>
-            </div>
-          )}
-        </div>
-        <h1
-          className={`text-3xl font-bold mb-2 ${
-            coverPhoto ? 'text-white' : 'text-gray-900'
-          }`}
-        >
-          {memorial.name}
-        </h1>
-        <p className={`${coverPhoto ? 'text-gray-200' : 'text-gray-600'}`}>
-          {memorial.dateOfBirth && formatDate(memorial.dateOfBirth)} -{' '}
-          {memorial.dateOfDeath && formatDate(memorial.dateOfDeath)}
-        </p>
-      </div>
-
       {/* Memorial Content */}
       <div className='grid grid-cols-1 md:grid-cols-3 gap-8'>
-        {/* Left Column - Bio */}
+        {/* Left Column - Bio and Media */}
         <div className='md:col-span-2'>
-          <div className='bg-white rounded-lg shadow-md p-6 mb-6'>
+          {/* About Section */}
+          <div className='bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-100'>
             <h2 className='text-xl font-semibold mb-4'>About</h2>
             <div className='prose max-w-none'>
               {memorial.shortBio ? (
@@ -147,9 +98,9 @@ export default async function MemorialPage({
 
           {/* Recent Media */}
           {recentMedia.length > 0 && (
-            <div className='bg-white rounded-lg shadow-md p-6'>
+            <div className='bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-100'>
               <div className='flex justify-between items-center mb-4'>
-                <h2 className='text-xl font-semibold'>Recent Media</h2>
+                <h2 className='text-xl font-semibold'>Recent Memories</h2>
                 <Link
                   href={`/memorial/${memorial.memorialId}/media`}
                   className='text-blue-600 hover:text-blue-800 text-sm'
@@ -161,12 +112,16 @@ export default async function MemorialPage({
                 {recentMedia.map((item) => (
                   <div
                     key={item.mediaId}
-                    className='aspect-video relative rounded overflow-hidden'
+                    className='aspect-square relative rounded overflow-hidden border border-gray-200'
                   >
                     {item.mediaType === 'image' ? (
-                      <div className='bg-gray-200 h-full flex items-center justify-center'>
-                        <span className='text-gray-500'>Image</span>
-                      </div>
+                      <Image
+                        src={item.url || '/placeholder-image.jpg'}
+                        alt={item.caption || 'Memory image'}
+                        fill
+                        className='object-cover'
+                        sizes='(max-width: 768px) 100vw, (max-width: 1200px) 33vw, 256px'
+                      />
                     ) : (
                       <div className='bg-gray-200 h-full flex items-center justify-center'>
                         <span className='text-gray-500'>Video</span>
@@ -177,11 +132,26 @@ export default async function MemorialPage({
               </div>
             </div>
           )}
+
+          {/* Obituary Section */}
+          {memorial.obituary && (
+            <div className='bg-white rounded-lg shadow-sm p-6 border border-gray-100'>
+              <h2 className='text-xl font-semibold mb-4'>Obituary</h2>
+              <div className='prose max-w-none'>
+                {memorial.obituary.split('\n').map((paragraph, index) => (
+                  <p key={index} className='mb-4'>
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Column - Details */}
+        {/* Right Column - Details and Service Info */}
         <div>
-          <div className='bg-white rounded-lg shadow-md p-6 mb-6'>
+          {/* Memorial Details */}
+          <div className='bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-100'>
             <h2 className='text-xl font-semibold mb-4'>Memorial Details</h2>
 
             <div className='space-y-4'>
@@ -251,47 +221,41 @@ export default async function MemorialPage({
               )}
             </div>
           </div>
+
+          {/* Service Information */}
+          {memorial.serviceCaption && (
+            <div className='bg-white rounded-lg shadow-sm p-6 border border-gray-100'>
+              <h2 className='text-xl font-semibold mb-4'>
+                Service Information
+              </h2>
+
+              <div className='mb-4'>
+                <p className='italic text-gray-700'>
+                  {memorial.serviceCaption}
+                </p>
+              </div>
+
+              {memorial.serviceDate && (
+                <div className='mb-2'>
+                  <h3 className='text-sm font-medium text-gray-500'>
+                    Date & Time
+                  </h3>
+                  <p>{formatDate(memorial.serviceDate)}</p>
+                </div>
+              )}
+
+              {memorial.location && (
+                <div className='mb-2'>
+                  <h3 className='text-sm font-medium text-gray-500'>
+                    Location
+                  </h3>
+                  <p>{memorial.location}</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-
-      {/* New Section for Service Information */}
-      {memorial.serviceCaption && (
-        <div className='mt-8 bg-gray-50 p-6 rounded-lg'>
-          <h2 className='text-xl font-semibold mb-4'>Service Information</h2>
-
-          <div className='mb-4'>
-            <p className='italic text-gray-700'>{memorial.serviceCaption}</p>
-          </div>
-
-          {memorial.serviceDate && (
-            <div className='mb-2'>
-              <h3 className='text-sm font-medium text-gray-500'>Date & Time</h3>
-              <p>{formatDate(memorial.serviceDate)}</p>
-            </div>
-          )}
-
-          {memorial.location && (
-            <div className='mb-2'>
-              <h3 className='text-sm font-medium text-gray-500'>Location</h3>
-              <p>{memorial.location}</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {memorial.obituary && (
-        <div className='mt-8'>
-          <h2 className='text-xl font-semibold mb-4'>Obituary</h2>
-          <div className='prose max-w-none'>
-            {/* Display obituary with proper formatting */}
-            {memorial.obituary.split('\n').map((paragraph, index) => (
-              <p key={index} className='mb-4'>
-                {paragraph}
-              </p>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

@@ -4,6 +4,11 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import MemorialPhotoUpload from '@/app/components/memorial-photo-upload/memorial-photo-upload';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
+import Link from 'next/link';
+import {
+  MemorialStatus,
+  MemorialVisibility,
+} from '@/app/constants/memorial.constants';
 
 interface CreateMemorialFormProps {
   userId: string;
@@ -15,6 +20,7 @@ export default function CreateMemorialForm({
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
+  const [isPublic, setIsPublic] = useState(false);
 
   const [memorialId, setMemorialId] = useState<string | null>(null);
   const [mainPhotoUrl, setMainPhotoUrl] = useState<string | null>(null);
@@ -32,10 +38,9 @@ export default function CreateMemorialForm({
 
   // Generate default service caption when we have memorial details
   useEffect(() => {
-    if (memorialDetails?.name) {
-      const firstName = memorialDetails.name.split(' ')[0];
+    if (memorialDetails?.firstName) {
       setServiceCaption(
-        `We invite you to join us as we come together to celebrate ${firstName}'s life. Your presence would mean a great deal to us as we remember and honor the legacy of a remarkable friend.`
+        `We invite you to join us as we come together to celebrate ${memorialDetails.firstName}'s life. Your presence would mean a great deal to us as we remember and honor the legacy of a remarkable friend.`
       );
     }
   }, [memorialDetails]);
@@ -46,17 +51,26 @@ export default function CreateMemorialForm({
     setError(null);
 
     const formData = new FormData(e.currentTarget);
-    const nameOfLovedOne = formData.get('nameOfLovedOne') as string;
+    const firstName = formData.get('firstName') as string;
+    const middleName = formData.get('middleName') as string;
+    const lastName = formData.get('lastName') as string;
 
     const memorialData: Partial<MemorialRecord> = {
-      name: nameOfLovedOne,
+      firstName,
+      middleName: middleName || undefined,
+      lastName,
       dateOfBirth: formData.get('birthDate') as string,
       dateOfDeath: formData.get('deathDate') as string,
       shortBio: formData.get('shortBio') as string,
       ownerUserId: userId,
-      slug: nameOfLovedOne.toLowerCase().replace(/\s+/g, '-'),
-      status: 'active' as const,
-      visibility: 'private' as const,
+      slug: `${firstName.toLowerCase()}-${lastName.toLowerCase()}`.replace(
+        /\s+/g,
+        '-'
+      ),
+      status: MemorialStatus.ACTIVE,
+      visibility: isPublic
+        ? MemorialVisibility.PUBLIC
+        : MemorialVisibility.PRIVATE,
       memorialType: 'virtual',
     };
 
@@ -168,68 +182,136 @@ export default function CreateMemorialForm({
           </div>
         )}
 
-        <div>
-          <label
-            htmlFor='nameOfLovedOne'
-            className='block text-sm font-medium text-gray-700'
-          >
-            Full Name
-          </label>
-          <input
-            type='text'
-            name='nameOfLovedOne'
-            id='nameOfLovedOne'
-            required
-            className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-          />
-        </div>
+        <div className='space-y-6'>
+          <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
+            <div>
+              <label
+                htmlFor='firstName'
+                className='block text-sm font-medium text-gray-700'
+              >
+                First Name
+              </label>
+              <input
+                type='text'
+                name='firstName'
+                id='firstName'
+                required
+                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='middleName'
+                className='block text-sm font-medium text-gray-700'
+              >
+                Middle Name (Optional)
+              </label>
+              <input
+                type='text'
+                name='middleName'
+                id='middleName'
+                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='lastName'
+                className='block text-sm font-medium text-gray-700'
+              >
+                Last Name
+              </label>
+              <input
+                type='text'
+                name='lastName'
+                id='lastName'
+                required
+                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
+              />
+            </div>
+          </div>
 
-        <div className='grid grid-cols-2 gap-4'>
+          <div className='grid grid-cols-2 gap-4'>
+            <div>
+              <label
+                htmlFor='birthDate'
+                className='block text-sm font-medium text-gray-700'
+              >
+                Date of Birth
+              </label>
+              <input
+                type='date'
+                name='birthDate'
+                id='birthDate'
+                required
+                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='deathDate'
+                className='block text-sm font-medium text-gray-700'
+              >
+                Date of Passing
+              </label>
+              <input
+                type='date'
+                name='deathDate'
+                id='deathDate'
+                required
+                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
+              />
+            </div>
+          </div>
+
           <div>
             <label
-              htmlFor='birthDate'
+              htmlFor='shortBio'
               className='block text-sm font-medium text-gray-700'
             >
-              Date of Birth
+              Brief Biography
             </label>
-            <input
-              type='date'
-              name='birthDate'
-              id='birthDate'
-              required
+            <textarea
+              name='shortBio'
+              id='shortBio'
+              rows={4}
               className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
             />
           </div>
-          <div>
-            <label
-              htmlFor='deathDate'
-              className='block text-sm font-medium text-gray-700'
-            >
-              Date of Passing
-            </label>
-            <input
-              type='date'
-              name='deathDate'
-              id='deathDate'
-              required
-              className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-            />
-          </div>
         </div>
 
-        <div>
-          <label
-            htmlFor='shortBio'
-            className='block text-sm font-medium text-gray-700'
-          >
-            Brief Biography
-          </label>
-          <textarea
-            name='shortBio'
-            id='shortBio'
-            rows={4}
-            className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-          />
+        <div className='pt-4 border-t border-gray-200'>
+          <div className='flex items-start'>
+            <div className='flex items-center h-5'>
+              <input
+                id='isPublic'
+                name='isPublic'
+                type='checkbox'
+                checked={isPublic}
+                onChange={(e) => {
+                  setIsPublic(e.target.checked);
+                }}
+                className='h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500'
+              />
+            </div>
+            <div className='ml-3 text-sm'>
+              <label htmlFor='isPublic' className='font-medium text-gray-700'>
+                Make this memorial public
+              </label>
+              <p className='text-gray-500'>
+                Public memorials will be visible to anyone who visits the site
+                and can be found in search results. By making this memorial
+                public, you agree to our{' '}
+                <Link
+                  href='/terms-of-service'
+                  className='text-blue-600 hover:underline'
+                  target='_blank'
+                >
+                  Terms of Service
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
         </div>
 
         <button

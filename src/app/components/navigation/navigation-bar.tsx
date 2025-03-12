@@ -27,6 +27,12 @@ export default function NavigationBar({ session }: NavigationBarProps) {
           <div className='hidden md:flex items-center space-x-6'>
             <div className='flex items-center space-x-6'>
               <Link
+                href='/memorials'
+                className='text-gray-600 hover:text-gray-900 transition-colors text-sm font-medium'
+              >
+                Find a Memorial
+              </Link>
+              <Link
                 href='/designs'
                 className='text-gray-600 hover:text-gray-900 transition-colors text-sm font-medium'
               >
