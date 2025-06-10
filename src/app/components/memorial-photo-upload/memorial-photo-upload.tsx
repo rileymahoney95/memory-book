@@ -87,10 +87,7 @@ export default function MemorialPhotoUpload({
       // Create form data for S3 upload
       const formData = new FormData();
 
-      // Important: Set Content-Type field first
-      formData.append('Content-Type', file.type);
-
-      // Then add all the other fields from the presigned URL
+      // Add all the fields from the presigned URL first
       Object.entries(fields).forEach(([fieldName, value]) => {
         formData.append(fieldName, value as string);
       });
@@ -135,6 +132,8 @@ export default function MemorialPhotoUpload({
           }
         } else {
           console.error('Upload failed:', xhr.responseText);
+          console.error('Status:', xhr.status);
+          console.error('Response headers:', xhr.getAllResponseHeaders());
           throw new Error(`Upload failed: ${xhr.status} ${xhr.statusText}`);
         }
         setIsUploading(false);

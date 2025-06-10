@@ -15,6 +15,7 @@ type Memorial = {
   dateOfDeath?: string;
   memorialPhoto?: string;
   visibility: string;
+  memorialPhotoKey?: string;
 };
 
 export default function MemorialSearch() {
@@ -166,9 +167,9 @@ export default function MemorialSearch() {
                 >
                   <div className='bg-gray-50 border border-gray-200 rounded-lg overflow-hidden transition-shadow hover:shadow-md'>
                     <div className='aspect-[3/2] relative bg-gray-200'>
-                      {memorial.memorialPhoto ? (
+                      {memorial.memorialPhotoKey ? (
                         <Image
-                          src={memorial.memorialPhoto}
+                          src={`/api/media/${memorial.memorialPhotoKey}`}
                           alt={`${memorial.firstName} ${memorial.lastName}`}
                           fill
                           className='object-cover'

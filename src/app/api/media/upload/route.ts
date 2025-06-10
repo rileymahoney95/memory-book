@@ -1,18 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
-import { S3Client } from '@aws-sdk/client-s3';
+import { authOptions } from '@/lib/auth';
+import { S3MediaStorage } from '@/lib/s3/s3-client';
 import { MediaType, ALLOWED_MIME_TYPES } from '@/lib/s3/types';
 
-const s3Client = new S3Client({
-  region: process.env.AWS_REGION || 'us-east-1',
-});
+const s3Storage = new S3MediaStorage();
 
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -23,7 +20,7 @@ export async function POST(request: NextRequest) {
       contentType,
       mediaType,
       fileSize,
-      timestamp,
+      userId, // You'll need to pass this from the frontend
     } = body;
 
     // Validate content type
@@ -34,24 +31,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const key = `${memorialId}/${mediaType}/${timestamp}-${filename}`;
+    const result = await s3Storage.createUploadPresignedPost(
+      memorialId,
+      userId || session.user.id, // Use session user id as fallback
+      mediaType as MediaType,
+      filename,
+      contentType
+    );
 
-    const { url, fields } = await createPresignedPost(s3Client, {
-      Bucket: process.env.S3_BUCKET_NAME!,
-      Key: key,
-      Conditions: [
-        ['content-length-range', 0, fileSize],
-        ['eq', '$Content-Type', contentType],
-        ['starts-with', '$key', `${memorialId}/`],
-      ],
-      Fields: {
-        'Content-Type': contentType,
-        success_action_status: '201',
-      },
-      Expires: 600, // 10 minutes
-    });
-
-    return NextResponse.json({ url, fields, key });
+    return NextResponse.json(result);
   } catch (error) {
     console.error('Upload error:', error);
     return NextResponse.json(

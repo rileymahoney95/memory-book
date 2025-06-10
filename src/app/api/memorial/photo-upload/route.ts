@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { S3MediaStorage } from '@/lib/s3/s3-client';
 import { ALLOWED_MIME_TYPES } from '@/lib/s3/types';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -23,7 +23,9 @@ export async function POST(request: NextRequest) {
     // Validate content type
     if (!ALLOWED_MIME_TYPES.image.includes(contentType)) {
       return NextResponse.json(
-        { error: 'Invalid content type. Only images are allowed.' },
+        {
+          error: `Invalid content type ${contentType}`,
+        },
         { status: 400 }
       );
     }
@@ -31,7 +33,7 @@ export async function POST(request: NextRequest) {
     const s3Client = new S3MediaStorage();
     const result = await s3Client.createMemorialPhotoUpload(
       memorialId,
-      session.user.email,
+      session.user.id,
       filename,
       contentType,
       isMainPhoto,

@@ -6,7 +6,7 @@ import { MemorialVisibility } from '@/app/constants/memorial.constants';
 
 // Initialize Stripe with the secret key
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2023-10-16',
+  apiVersion: '2025-01-27.acacia',
 });
 
 // Webhook secret from Stripe dashboard
@@ -20,8 +20,9 @@ export async function POST(request: Request) {
 
   try {
     event = stripe.webhooks.constructEvent(payload, signature, endpointSecret);
-  } catch (err: any) {
-    console.error(`Webhook signature verification failed: ${err.message}`);
+  } catch (err: unknown) {
+    const error = err as Error;
+    console.error(`Webhook signature verification failed: ${error.message}`);
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
   }
 
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
           paymentId: session.id,
           paymentAmount: session.amount_total,
           paymentDate: new Date().toISOString(),
-          paymentStatus: 'completed',
+          paymentStatus: 'paid' as const,
           planId: session.metadata.planId,
         };
 
@@ -69,13 +70,22 @@ export async function POST(request: Request) {
           JSON.stringify(paymentInfo, null, 2)
         );
 
-        // Update the memorial with payment info
-        await memorialsClient.updateMemorial(session.metadata.memorialId, {
-          ...memorial,
+        // Update the memorial with only the fields we want to change
+        const updateData = {
           visibility: MemorialVisibility.PUBLIC,
           status: MemorialStatus.ACTIVE,
           paymentInfo,
-        });
+        };
+
+        console.log(
+          'Update data being sent:',
+          JSON.stringify(updateData, null, 2)
+        );
+
+        await memorialsClient.updateMemorial(
+          session.metadata.memorialId,
+          updateData
+        );
 
         console.log(`Updated memorial status: ${session.metadata.memorialId}`);
       } catch (error) {

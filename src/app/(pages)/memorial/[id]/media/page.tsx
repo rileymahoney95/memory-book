@@ -1,5 +1,5 @@
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import Link from 'next/link';
@@ -11,15 +11,15 @@ const INITIAL_ITEMS_LIMIT = 12;
 export default async function MediaGalleryPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.email) {
+  if (!session?.user?.id) {
     redirect('/api/auth/signin');
   }
 
-  const { id } = await params;
-  const memorialId = String(id);
+  const resolvedParams = await params;
+  const memorialId = String(resolvedParams.id);
   const dynamoClient = new DynamoMediaClient();
   const response = await dynamoClient.getMediaByMemorial(
     memorialId,

@@ -22,8 +22,6 @@ export class S3MediaStorage {
 
     this.s3Client = new S3Client({
       region: this.region,
-      // Using default credentials from AWS SDK
-      // (will use IAM role when deployed in same VPC)
     });
   }
 
@@ -47,12 +45,17 @@ export class S3MediaStorage {
   }
 
   async getSignedDownloadUrl(key: string, expiresIn = 3600): Promise<string> {
-    const command = new GetObjectCommand({
-      Bucket: this.bucket,
-      Key: key,
-    });
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+      });
 
-    return getSignedUrl(this.s3Client, command, { expiresIn });
+      return await getSignedUrl(this.s3Client, command, { expiresIn });
+    } catch (error) {
+      console.error(`Error generating signed URL for key ${key}:`, error);
+      throw error;
+    }
   }
 
   async createUploadPresignedPost(
@@ -67,6 +70,9 @@ export class S3MediaStorage {
     const { url, fields } = await createPresignedPost(this.s3Client, {
       Bucket: this.bucket,
       Key: key,
+      Fields: {
+        'Content-Type': contentType,
+      },
       Conditions: [
         ['content-length-range', 0, FILE_SIZE_LIMITS[mediaType]],
         ['eq', '$Content-Type', contentType],
@@ -269,13 +275,19 @@ export class S3MediaStorage {
   }
 
   async getPresignedUrl(key: string): Promise<string> {
-    const command = new GetObjectCommand({
-      Bucket: this.bucket,
-      Key: key,
-    });
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+      });
 
-    // Generate a presigned URL that expires in 1 hour
-    return getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
+      // Generate a presigned URL that expires in 1 hour
+      // Using a longer expiry time to reduce the chance of 403 errors
+      return await getSignedUrl(this.s3Client, command, { expiresIn: 7200 }); // 2 hours
+    } catch (error) {
+      console.error(`Error generating presigned URL for key ${key}:`, error);
+      throw error;
+    }
   }
 
   async createMemorialPhotoUpload(
@@ -301,6 +313,9 @@ export class S3MediaStorage {
     const { url, fields } = await createPresignedPost(this.s3Client, {
       Bucket: this.bucket,
       Key: key,
+      Fields: {
+        'Content-Type': contentType,
+      },
       Conditions: [
         ['content-length-range', 0, FILE_SIZE_LIMITS.image], // Using image size limit
         ['eq', '$Content-Type', contentType],
@@ -318,40 +333,83 @@ export class S3MediaStorage {
   async getMemorialPhotos(
     memorialId: string
   ): Promise<{ mainPhoto?: string; coverPhotos: string[] }> {
-    const command = new ListObjectsV2Command({
-      Bucket: this.bucket,
-      Prefix: `memorials/${memorialId}/`,
-    });
+    try {
+      const command = new ListObjectsV2Command({
+        Bucket: this.bucket,
+        Prefix: `memorials/${memorialId}/`,
+      });
 
-    const response = await this.s3Client.send(command);
+      const response = await this.s3Client.send(command);
 
-    let mainPhoto: string | undefined;
-    const coverPhotos: string[] = [];
+      let mainPhoto: string | undefined;
+      const coverPhotos: string[] = [];
 
-    // Process the files and organize them
-    for (const obj of response.Contents || []) {
-      const key = obj.Key!;
+      // Process the files and organize them
+      for (const obj of response.Contents || []) {
+        const key = obj.Key!;
 
-      if (key.includes('/profile/main-')) {
-        // Get signed URL for main photo
-        mainPhoto = await this.getSignedDownloadUrl(key);
-      } else if (key.includes('/covers/cover-')) {
-        // Get signed URLs for cover photos and sort them by index
-        const signedUrl = await this.getSignedDownloadUrl(key);
-        coverPhotos.push(signedUrl);
+        if (key.includes('/profile/main-')) {
+          // Get signed URL for main photo with longer expiry
+          mainPhoto = await this.getSignedDownloadUrl(key, 7200); // 2 hours
+        } else if (key.includes('/covers/cover-')) {
+          // Get signed URLs for cover photos and sort them by index
+          const signedUrl = await this.getSignedDownloadUrl(key, 7200); // 2 hours
+          coverPhotos.push(signedUrl);
+        }
       }
-    }
 
-    // Sort cover photos by index (extracted from the filename)
-    coverPhotos.sort((a, b) => {
-      const indexA = parseInt(a.split('cover-')[1].split('-')[0], 10);
-      const indexB = parseInt(b.split('cover-')[1].split('-')[0], 10);
-      return indexA - indexB;
+      // Sort cover photos by index (extracted from the filename)
+      coverPhotos.sort((a, b) => {
+        const indexA = parseInt(a.split('cover-')[1].split('-')[0], 10);
+        const indexB = parseInt(b.split('cover-')[1].split('-')[0], 10);
+        return indexA - indexB;
+      });
+
+      return {
+        mainPhoto,
+        coverPhotos,
+      };
+    } catch (error) {
+      console.error(`Error fetching memorial photos for ${memorialId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * TODO: CloudFront Migration - Replace this method
+   *
+   * This method will be replaced when migrating to CloudFront:
+   *
+   * getPublicUrl(key: string): string {
+   *   if (process.env.CLOUDFRONT_DOMAIN) {
+   *     return `https://${process.env.CLOUDFRONT_DOMAIN}/${key}`;
+   *   }
+   *   // Fallback for development
+   *   return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+   * }
+   *
+   * For private content, use CloudFront signed URLs:
+   * getSignedCloudFrontUrl(key: string, expiresIn: number): string {
+   *   // Implementation using CloudFront SDK
+   * }
+   */
+  getPublicUrl(key: string): string {
+    // TODO: Remove this method after CloudFront migration
+    // For now, return the direct S3 URL (this won't work for private buckets)
+    return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+  }
+
+  /**
+   * TEMPORARY: Get object directly from S3
+   * This is a workaround for presigned URL permission issues
+   * TODO: Remove this when S3 bucket policy is fixed for presigned URLs
+   */
+  async getObjectDirect(key: string) {
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
     });
 
-    return {
-      mainPhoto,
-      coverPhotos,
-    };
+    return await this.s3Client.send(command);
   }
 }

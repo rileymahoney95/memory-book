@@ -99,7 +99,7 @@ export default function MediaUpload({
       });
 
       xhr.addEventListener('load', async () => {
-        if (xhr.status === 201) {
+        if (xhr.status === 200 || xhr.status === 201 || xhr.status === 204) {
           try {
             // Create metadata record in DynamoDB
             const metadataResponse = await fetch('/api/media/metadata', {

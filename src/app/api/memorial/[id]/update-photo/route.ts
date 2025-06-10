@@ -1,20 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { S3MediaStorage } from '@/lib/s3/s3-client';
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const memorialId = params.id;
+    const resolvedParams = await params;
+    const memorialId = resolvedParams.id;
     const body = await request.json();
     const { photoKey, isMainPhoto = true, coverIndex = 0 } = body;
 
