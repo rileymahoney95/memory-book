@@ -10,6 +10,7 @@ import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { MediaType, MediaMetadata, FILE_SIZE_LIMITS } from './types';
 import { PaginationParams, MediaListResponse } from './types';
+import { mediaLogger, logError } from '@/lib/logger';
 
 export class S3MediaStorage {
   private s3Client: S3Client;
@@ -53,7 +54,21 @@ export class S3MediaStorage {
 
       return await getSignedUrl(this.s3Client, command, { expiresIn });
     } catch (error) {
-      console.error(`Error generating signed URL for key ${key}:`, error);
+      logError(error as Error, {
+        action: 's3_signed_url_failed',
+        key,
+        bucket: this.bucket,
+        expiresIn,
+      });
+      mediaLogger.error(
+        {
+          action: 's3_signed_url_error',
+          key,
+          bucket: this.bucket,
+          err: error,
+        },
+        `Error generating signed URL for key ${key}`
+      );
       throw error;
     }
   }
@@ -67,51 +82,116 @@ export class S3MediaStorage {
   ) {
     const key = this.generateKey(memorialId, userId, mediaType, filename);
 
-    const { url, fields } = await createPresignedPost(this.s3Client, {
-      Bucket: this.bucket,
-      Key: key,
-      Fields: {
-        'Content-Type': contentType,
+    mediaLogger.info(
+      {
+        action: 's3_presigned_post_create',
+        memorialId,
+        userId,
+        mediaType,
+        filename: filename.substring(0, 50), // Truncate for logging
+        contentType,
+        s3Key: key,
       },
-      Conditions: [
-        ['content-length-range', 0, FILE_SIZE_LIMITS[mediaType]],
-        ['eq', '$Content-Type', contentType],
-      ],
-      Expires: 3600, // 1 hour
-    });
+      'Creating presigned POST for S3 upload'
+    );
 
-    return {
-      url,
-      fields,
-      key,
-    };
+    try {
+      const { url, fields } = await createPresignedPost(this.s3Client, {
+        Bucket: this.bucket,
+        Key: key,
+        Fields: {
+          'Content-Type': contentType,
+        },
+        Conditions: [
+          ['content-length-range', 0, FILE_SIZE_LIMITS[mediaType]],
+          ['eq', '$Content-Type', contentType],
+        ],
+        Expires: 3600, // 1 hour
+      });
+
+      mediaLogger.info(
+        {
+          action: 's3_presigned_post_success',
+          memorialId,
+          userId,
+          mediaType,
+          s3Key: key,
+        },
+        'Presigned POST created successfully'
+      );
+
+      return {
+        url,
+        fields,
+        key,
+      };
+    } catch (error) {
+      logError(error as Error, {
+        action: 's3_presigned_post_failed',
+        memorialId,
+        userId,
+        mediaType,
+        contentType,
+        key,
+      });
+      throw error;
+    }
   }
 
   async listMediaForMemorial(
     memorialId: string,
     params: PaginationParams
   ): Promise<MediaListResponse> {
-    const command = new ListObjectsV2Command({
-      Bucket: this.bucket,
-      Prefix: `memorials/${memorialId}/`,
-      MaxKeys: params.limit,
-      ContinuationToken: params.cursor,
-    });
-
-    const response = await this.s3Client.send(command);
-
-    const items = await Promise.all(
-      (response.Contents || []).map(async (object) => {
-        // Fetch metadata from object tags or DynamoDB
-        const metadata = await this.getObjectMetadata(object.Key!);
-        return metadata;
-      })
+    mediaLogger.debug(
+      {
+        action: 's3_list_media',
+        memorialId,
+        limit: params.limit,
+        hasCursor: !!params.cursor,
+      },
+      'Listing media for memorial'
     );
 
-    return {
-      items,
-      nextCursor: response.NextContinuationToken,
-    };
+    try {
+      const command = new ListObjectsV2Command({
+        Bucket: this.bucket,
+        Prefix: `memorials/${memorialId}/`,
+        MaxKeys: params.limit,
+        ContinuationToken: params.cursor,
+      });
+
+      const response = await this.s3Client.send(command);
+
+      const items = await Promise.all(
+        (response.Contents || []).map(async (object) => {
+          // Fetch metadata from object tags or DynamoDB
+          const metadata = await this.getObjectMetadata(object.Key!);
+          return metadata;
+        })
+      );
+
+      mediaLogger.info(
+        {
+          action: 's3_list_media_success',
+          memorialId,
+          itemCount: items.length,
+          hasNextCursor: !!response.NextContinuationToken,
+        },
+        `Listed ${items.length} media items for memorial`
+      );
+
+      return {
+        items,
+        nextCursor: response.NextContinuationToken,
+      };
+    } catch (error) {
+      logError(error as Error, {
+        action: 's3_list_media_failed',
+        memorialId,
+        limit: params.limit,
+      });
+      throw error;
+    }
   }
 
   private async getObjectMetadata(key: string): Promise<MediaMetadata> {
@@ -156,7 +236,19 @@ export class S3MediaStorage {
         duration: parseFloat(tags.duration || '0') || undefined,
       };
     } catch (error) {
-      console.error(`Error fetching metadata for ${key}:`, error);
+      logError(error as Error, {
+        action: 's3_metadata_fetch_failed',
+        key,
+        bucket: this.bucket,
+      });
+      mediaLogger.error(
+        {
+          action: 's3_metadata_error',
+          key,
+          err: error,
+        },
+        `Error fetching metadata for ${key}`
+      );
       throw error;
     }
   }
@@ -166,26 +258,45 @@ export class S3MediaStorage {
     userId: string,
     params: PaginationParams
   ): Promise<MediaListResponse> {
-    const command = new ListObjectsV2Command({
-      Bucket: this.bucket,
-      Prefix: `memorials/${memorialId}/users/${userId}/`,
-      MaxKeys: params.limit,
-      ContinuationToken: params.cursor,
-    });
-
-    const response = await this.s3Client.send(command);
-
-    const items = await Promise.all(
-      (response.Contents || []).map(async (object) => {
-        const metadata = await this.getObjectMetadata(object.Key!);
-        return metadata;
-      })
+    mediaLogger.debug(
+      {
+        action: 's3_list_user_media',
+        memorialId,
+        userId,
+        limit: params.limit,
+      },
+      'Listing media for user'
     );
 
-    return {
-      items,
-      nextCursor: response.NextContinuationToken,
-    };
+    try {
+      const command = new ListObjectsV2Command({
+        Bucket: this.bucket,
+        Prefix: `memorials/${memorialId}/users/${userId}/`,
+        MaxKeys: params.limit,
+        ContinuationToken: params.cursor,
+      });
+
+      const response = await this.s3Client.send(command);
+
+      const items = await Promise.all(
+        (response.Contents || []).map(async (object) => {
+          const metadata = await this.getObjectMetadata(object.Key!);
+          return metadata;
+        })
+      );
+
+      return {
+        items,
+        nextCursor: response.NextContinuationToken,
+      };
+    } catch (error) {
+      logError(error as Error, {
+        action: 's3_list_user_media_failed',
+        memorialId,
+        userId,
+      });
+      throw error;
+    }
   }
 
   async searchMedia(
@@ -198,61 +309,101 @@ export class S3MediaStorage {
     },
     paginationParams: PaginationParams
   ): Promise<MediaListResponse> {
-    // First, list all objects for the memorial
-    const command = new ListObjectsV2Command({
-      Bucket: this.bucket,
-      Prefix: `memorials/${memorialId}/`,
-      MaxKeys: paginationParams.limit,
-      ContinuationToken: paginationParams.cursor,
-    });
+    mediaLogger.info(
+      {
+        action: 's3_search_media',
+        memorialId,
+        searchParams: {
+          hasMediaType: !!searchParams.mediaType,
+          hasDateRange: !!(searchParams.startDate || searchParams.endDate),
+          hasUserId: !!searchParams.userId,
+        },
+        limit: paginationParams.limit,
+      },
+      'Searching media with filters'
+    );
 
-    const response = await this.s3Client.send(command);
+    try {
+      // First, list all objects for the memorial
+      const command = new ListObjectsV2Command({
+        Bucket: this.bucket,
+        Prefix: `memorials/${memorialId}/`,
+        MaxKeys: paginationParams.limit,
+        ContinuationToken: paginationParams.cursor,
+      });
 
-    // Get metadata for all objects and filter based on search params
-    const items = (
-      await Promise.all(
-        (response.Contents || []).map(async (object) => {
-          try {
-            return await this.getObjectMetadata(object.Key!);
-          } catch (error) {
-            console.error(`Error fetching metadata for ${object.Key}:`, error);
-            return null;
-          }
-        })
-      )
-    ).filter((metadata): metadata is MediaMetadata => {
-      if (!metadata) return false;
+      const response = await this.s3Client.send(command);
 
-      // Apply filters
-      if (
-        searchParams.mediaType &&
-        metadata.mediaType !== searchParams.mediaType
-      ) {
-        return false;
-      }
-      if (searchParams.userId && metadata.userId !== searchParams.userId) {
-        return false;
-      }
-      if (
-        searchParams.startDate &&
-        new Date(metadata.uploadedAt) < searchParams.startDate
-      ) {
-        return false;
-      }
-      if (
-        searchParams.endDate &&
-        new Date(metadata.uploadedAt) > searchParams.endDate
-      ) {
-        return false;
-      }
+      // Get metadata for all objects and filter based on search params
+      const items = (
+        await Promise.all(
+          (response.Contents || []).map(async (object) => {
+            try {
+              return await this.getObjectMetadata(object.Key!);
+            } catch (error) {
+              mediaLogger.warn(
+                {
+                  action: 's3_metadata_skip',
+                  key: object.Key,
+                  err: error,
+                },
+                `Skipping object with metadata error: ${object.Key}`
+              );
+              return null;
+            }
+          })
+        )
+      ).filter((metadata): metadata is MediaMetadata => {
+        if (!metadata) return false;
 
-      return true;
-    });
+        // Apply filters
+        if (
+          searchParams.mediaType &&
+          metadata.mediaType !== searchParams.mediaType
+        ) {
+          return false;
+        }
+        if (searchParams.userId && metadata.userId !== searchParams.userId) {
+          return false;
+        }
+        if (
+          searchParams.startDate &&
+          new Date(metadata.uploadedAt) < searchParams.startDate
+        ) {
+          return false;
+        }
+        if (
+          searchParams.endDate &&
+          new Date(metadata.uploadedAt) > searchParams.endDate
+        ) {
+          return false;
+        }
 
-    return {
-      items,
-      nextCursor: response.NextContinuationToken,
-    };
+        return true;
+      });
+
+      mediaLogger.info(
+        {
+          action: 's3_search_media_success',
+          memorialId,
+          resultCount: items.length,
+          scannedCount: response.Contents?.length || 0,
+        },
+        `Media search completed: ${items.length} results`
+      );
+
+      return {
+        items,
+        nextCursor: response.NextContinuationToken,
+      };
+    } catch (error) {
+      logError(error as Error, {
+        action: 's3_search_media_failed',
+        memorialId,
+        searchParams,
+      });
+      throw error;
+    }
   }
 
   // Add method to update metadata
@@ -260,18 +411,45 @@ export class S3MediaStorage {
     key: string,
     metadata: Partial<MediaMetadata>
   ): Promise<void> {
-    const tags = Object.entries(metadata).map(([Key, Value]) => ({
-      Key,
-      Value: String(Value),
-    }));
-
-    await this.s3Client.send(
-      new PutObjectTaggingCommand({
-        Bucket: this.bucket,
-        Key: key,
-        Tagging: { TagSet: tags },
-      })
+    mediaLogger.info(
+      {
+        action: 's3_update_metadata',
+        key,
+        updateFields: Object.keys(metadata),
+      },
+      'Updating S3 object metadata'
     );
+
+    try {
+      const tags = Object.entries(metadata).map(([Key, Value]) => ({
+        Key,
+        Value: String(Value),
+      }));
+
+      await this.s3Client.send(
+        new PutObjectTaggingCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Tagging: { TagSet: tags },
+        })
+      );
+
+      mediaLogger.info(
+        {
+          action: 's3_update_metadata_success',
+          key,
+          updatedFields: Object.keys(metadata),
+        },
+        'S3 metadata updated successfully'
+      );
+    } catch (error) {
+      logError(error as Error, {
+        action: 's3_update_metadata_failed',
+        key,
+        metadata,
+      });
+      throw error;
+    }
   }
 
   async getPresignedUrl(key: string): Promise<string> {
@@ -285,7 +463,19 @@ export class S3MediaStorage {
       // Using a longer expiry time to reduce the chance of 403 errors
       return await getSignedUrl(this.s3Client, command, { expiresIn: 7200 }); // 2 hours
     } catch (error) {
-      console.error(`Error generating presigned URL for key ${key}:`, error);
+      logError(error as Error, {
+        action: 's3_presigned_url_failed',
+        key,
+        bucket: this.bucket,
+      });
+      mediaLogger.error(
+        {
+          action: 's3_presigned_url_error',
+          key,
+          err: error,
+        },
+        `Error generating presigned URL for key ${key}`
+      );
       throw error;
     }
   }
@@ -310,29 +500,71 @@ export class S3MediaStorage {
         .pop()}`;
     }
 
-    const { url, fields } = await createPresignedPost(this.s3Client, {
-      Bucket: this.bucket,
-      Key: key,
-      Fields: {
-        'Content-Type': contentType,
+    mediaLogger.info(
+      {
+        action: 's3_memorial_photo_upload',
+        memorialId,
+        userId,
+        isMainPhoto,
+        coverIndex,
+        contentType,
+        s3Key: key,
       },
-      Conditions: [
-        ['content-length-range', 0, FILE_SIZE_LIMITS.image], // Using image size limit
-        ['eq', '$Content-Type', contentType],
-      ],
-      Expires: 3600, // 1 hour
-    });
+      'Creating memorial photo upload URL'
+    );
 
-    return {
-      url,
-      fields,
-      key,
-    };
+    try {
+      const { url, fields } = await createPresignedPost(this.s3Client, {
+        Bucket: this.bucket,
+        Key: key,
+        Fields: {
+          'Content-Type': contentType,
+        },
+        Conditions: [
+          ['content-length-range', 0, FILE_SIZE_LIMITS.image], // Using image size limit
+          ['eq', '$Content-Type', contentType],
+        ],
+        Expires: 3600, // 1 hour
+      });
+
+      mediaLogger.info(
+        {
+          action: 's3_memorial_photo_upload_success',
+          memorialId,
+          isMainPhoto,
+          s3Key: key,
+        },
+        'Memorial photo upload URL created'
+      );
+
+      return {
+        url,
+        fields,
+        key,
+      };
+    } catch (error) {
+      logError(error as Error, {
+        action: 's3_memorial_photo_upload_failed',
+        memorialId,
+        userId,
+        isMainPhoto,
+        contentType,
+      });
+      throw error;
+    }
   }
 
   async getMemorialPhotos(
     memorialId: string
   ): Promise<{ mainPhoto?: string; coverPhotos: string[] }> {
+    mediaLogger.debug(
+      {
+        action: 's3_get_memorial_photos',
+        memorialId,
+      },
+      'Fetching memorial photos'
+    );
+
     try {
       const command = new ListObjectsV2Command({
         Bucket: this.bucket,
@@ -365,12 +597,35 @@ export class S3MediaStorage {
         return indexA - indexB;
       });
 
+      mediaLogger.info(
+        {
+          action: 's3_get_memorial_photos_success',
+          memorialId,
+          hasMainPhoto: !!mainPhoto,
+          coverPhotosCount: coverPhotos.length,
+        },
+        `Retrieved memorial photos: main=${!!mainPhoto}, covers=${
+          coverPhotos.length
+        }`
+      );
+
       return {
         mainPhoto,
         coverPhotos,
       };
     } catch (error) {
-      console.error(`Error fetching memorial photos for ${memorialId}:`, error);
+      logError(error as Error, {
+        action: 's3_get_memorial_photos_failed',
+        memorialId,
+      });
+      mediaLogger.error(
+        {
+          action: 's3_memorial_photos_error',
+          memorialId,
+          err: error,
+        },
+        `Error fetching memorial photos for ${memorialId}`
+      );
       throw error;
     }
   }
@@ -405,11 +660,27 @@ export class S3MediaStorage {
    * TODO: Remove this when S3 bucket policy is fixed for presigned URLs
    */
   async getObjectDirect(key: string) {
-    const command = new GetObjectCommand({
-      Bucket: this.bucket,
-      Key: key,
-    });
+    mediaLogger.debug(
+      {
+        action: 's3_direct_object_get',
+        key,
+      },
+      'Getting S3 object directly'
+    );
 
-    return await this.s3Client.send(command);
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+      });
+
+      return await this.s3Client.send(command);
+    } catch (error) {
+      logError(error as Error, {
+        action: 's3_direct_object_get_failed',
+        key,
+      });
+      throw error;
+    }
   }
 }

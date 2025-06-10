@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { formatDate } from '@/lib/utils/date-formatter';
 import { ClipLoader, PulseLoader } from 'react-spinners';
+import { sanitizeInput } from '@/lib/validation/memorial-schemas';
 
 type Memorial = {
   memorialId: string;
@@ -35,8 +36,44 @@ export default function MemorialSearch() {
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!firstName && !lastName) {
+    // Client-side input sanitization
+    const sanitizedFirstName = firstName
+      ? sanitizeInput.string(firstName.trim())
+      : '';
+    const sanitizedLastName = lastName
+      ? sanitizeInput.string(lastName.trim())
+      : '';
+
+    // Client-side validation
+    if (!sanitizedFirstName && !sanitizedLastName) {
       setError('Please enter at least a first or last name to search');
+      return;
+    }
+
+    // Validate input length
+    if (sanitizedFirstName.length > 50) {
+      setError('First name must be 50 characters or less');
+      return;
+    }
+
+    if (sanitizedLastName.length > 50) {
+      setError('Last name must be 50 characters or less');
+      return;
+    }
+
+    // Validate characters (basic client-side check)
+    const nameRegex = /^[a-zA-Z\s\-'\.]*$/;
+    if (sanitizedFirstName && !nameRegex.test(sanitizedFirstName)) {
+      setError(
+        'First name contains invalid characters. Only letters, spaces, hyphens, apostrophes, and periods are allowed.'
+      );
+      return;
+    }
+
+    if (sanitizedLastName && !nameRegex.test(sanitizedLastName)) {
+      setError(
+        'Last name contains invalid characters. Only letters, spaces, hyphens, apostrophes, and periods are allowed.'
+      );
       return;
     }
 
@@ -44,10 +81,10 @@ export default function MemorialSearch() {
     setError(null);
 
     try {
-      // Use URLSearchParams for proper encoding
+      // Use URLSearchParams for proper encoding with sanitized inputs
       const params = new URLSearchParams();
-      if (firstName) params.append('firstName', firstName);
-      if (lastName) params.append('lastName', lastName);
+      if (sanitizedFirstName) params.append('firstName', sanitizedFirstName);
+      if (sanitizedLastName) params.append('lastName', sanitizedLastName);
 
       const response = await fetch(
         `/api/memorials/search?${params.toString()}`
@@ -55,7 +92,9 @@ export default function MemorialSearch() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Failed to search memorials');
+        throw new Error(
+          errorData.message || errorData.error || 'Failed to search memorials'
+        );
       }
 
       const data = await response.json();
@@ -63,7 +102,11 @@ export default function MemorialSearch() {
       setSearched(true);
     } catch (err) {
       console.error('Search error:', err);
-      setError('An error occurred while searching. Please try again.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'An error occurred while searching. Please try again.'
+      );
     } finally {
       setIsSearching(false);
     }
@@ -100,9 +143,15 @@ export default function MemorialSearch() {
                 type='text'
                 id='firstName'
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Basic client-side sanitization as user types
+                  const sanitized = value.replace(/[<>]/g, '').substring(0, 50);
+                  setFirstName(sanitized);
+                }}
                 className='w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500'
                 placeholder='Enter first name'
+                maxLength={50}
               />
             </div>
             <div>
@@ -116,9 +165,15 @@ export default function MemorialSearch() {
                 type='text'
                 id='lastName'
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Basic client-side sanitization as user types
+                  const sanitized = value.replace(/[<>]/g, '').substring(0, 50);
+                  setLastName(sanitized);
+                }}
                 className='w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500'
                 placeholder='Enter last name'
+                maxLength={50}
               />
             </div>
           </div>

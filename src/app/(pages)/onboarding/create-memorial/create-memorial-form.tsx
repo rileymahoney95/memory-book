@@ -9,6 +9,11 @@ import {
   MemorialStatus,
   MemorialVisibility,
 } from '@/app/constants/memorial.constants';
+import {
+  createMemorialSchema,
+  sanitizeInput,
+  type CreateMemorialInput,
+} from '@/lib/validation/memorial-schemas';
 
 interface CreateMemorialFormProps {
   userId: string;
@@ -51,45 +56,59 @@ export default function CreateMemorialForm({
     setError(null);
 
     const formData = new FormData(e.currentTarget);
-    const firstName = formData.get('firstName') as string;
-    const middleName = formData.get('middleName') as string;
-    const lastName = formData.get('lastName') as string;
 
-    const memorialData: Partial<MemorialRecord> = {
-      firstName,
-      middleName: middleName || undefined,
-      lastName,
+    // Client-side validation and sanitization
+    const rawData = {
+      firstName: formData.get('firstName') as string,
+      middleName: (formData.get('middleName') as string) || undefined,
+      lastName: formData.get('lastName') as string,
       dateOfBirth: formData.get('birthDate') as string,
       dateOfDeath: formData.get('deathDate') as string,
-      shortBio: formData.get('shortBio') as string,
+      shortBio: (formData.get('shortBio') as string) || undefined,
       ownerUserId: userId,
-      slug: `${firstName.toLowerCase()}-${lastName.toLowerCase()}`.replace(
-        /\s+/g,
-        '-'
-      ),
-      status: MemorialStatus.ACTIVE,
       visibility: isPublic
         ? MemorialVisibility.PUBLIC
         : MemorialVisibility.PRIVATE,
-      memorialType: 'virtual',
+      memorialType: 'virtual' as const,
     };
+
+    // Validate using Zod schema
+    const validationResult = createMemorialSchema.safeParse(rawData);
+
+    if (!validationResult.success) {
+      const errorMessages = validationResult.error.errors
+        .map((err) => `${err.message}`)
+        .join(', ');
+      setError(`Please fix the following errors: ${errorMessages}`);
+      setIsSubmitting(false);
+      return;
+    }
+
+    const validatedData = validationResult.data;
 
     try {
       const response = await fetch('/api/memorial/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(memorialData),
+        body: JSON.stringify(validatedData),
       });
 
-      if (!response.ok) throw new Error('Failed to create memorial');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to create memorial');
+      }
 
       const data = await response.json();
       setMemorialId(data.memorialId);
-      setMemorialDetails(memorialData);
+      setMemorialDetails(validatedData);
       setCurrentStep(2);
     } catch (error) {
       console.error('Error creating memorial:', error);
-      setError('There was a problem creating the memorial. Please try again.');
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'There was a problem creating the memorial. Please try again.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -135,28 +154,42 @@ export default function CreateMemorialForm({
     setError(null);
 
     try {
-      // Combine location name and address
-      const location =
-        locationName && locationAddress
-          ? `${locationName}, ${locationAddress}`
-          : locationName || locationAddress;
+      // Client-side validation and sanitization
+      const updateData = {
+        serviceCaption: serviceCaption
+          ? sanitizeInput.string(serviceCaption)
+          : undefined,
+        serviceDate: serviceDate || undefined,
+        location:
+          locationName && locationAddress
+            ? sanitizeInput.string(`${locationName}, ${locationAddress}`)
+            : sanitizeInput.string(locationName || locationAddress || '') ||
+              undefined,
+        obituary: obituary ? sanitizeInput.string(obituary) : undefined,
+      };
+
+      // Filter out undefined values
+      const filteredData = Object.fromEntries(
+        Object.entries(updateData).filter(([_, value]) => value !== undefined)
+      );
+
+      if (Object.keys(filteredData).length === 0) {
+        // Skip update if no data to update, just navigate
+        router.push(`/onboarding/payment?memorialId=${memorialId}`);
+        return;
+      }
 
       // Update the memorial with service information
       const response = await fetch(`/api/memorial/${memorialId}/update`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          serviceCaption,
-          serviceDate,
-          location,
-          obituary,
-        }),
+        body: JSON.stringify(filteredData),
       });
 
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(
-          errorData.error || 'Failed to update service information'
+          errorData.message || 'Failed to update service information'
         );
       }
 
@@ -165,7 +198,9 @@ export default function CreateMemorialForm({
     } catch (error) {
       console.error('Error updating service information:', error);
       setError(
-        'There was a problem saving the service information. Please try again.'
+        error instanceof Error
+          ? error.message
+          : 'There was a problem saving the service information. Please try again.'
       );
     } finally {
       setIsSubmitting(false);
