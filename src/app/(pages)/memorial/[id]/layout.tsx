@@ -8,20 +8,26 @@ export default async function MemorialLayout({
   params,
 }: {
   children: React.ReactNode;
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
   // Fetch the memorial data to use in the layout
   const memorialsClient = new DynamoMemorialsClient();
-  const memorialId = await params.id;
-  const memorial = await memorialsClient.getMemorial(memorialId);
+  const resolvedParams = await params;
+  const memorial = await memorialsClient.getMemorial(resolvedParams.id);
 
   // Handle case where memorial doesn't exist
   if (!memorial) {
     return <div className='min-h-screen bg-gray-50'>{children}</div>;
   }
 
-  // Get cover photo or use a default gradient background
-  const coverPhoto = memorial.coverPhotos?.[0];
+  // Use S3 keys instead of stored presigned URLs
+  // This routes through our caching system and survives credential rotation
+  const coverPhotoKey = memorial.coverPhotoKeys?.[0];
+  const coverPhoto = coverPhotoKey ? `/api/media/${coverPhotoKey}` : null;
+
+  const mainPhotoKey = memorial.memorialPhotoKey;
+  const mainPhoto = mainPhotoKey ? `/api/media/${mainPhotoKey}` : null;
+
   const heroStyle = coverPhoto
     ? { backgroundImage: `url('${coverPhoto}')` }
     : { background: 'linear-gradient(to bottom, #f0f4f8, #d9e2ec)' };
@@ -39,15 +45,15 @@ export default async function MemorialLayout({
   return (
     <div className='min-h-screen bg-gray-100'>
       <div className='max-w-5xl mx-auto bg-white shadow-sm'>
-        {/* Hero Banner */}
+        {/* Hero Banner - Now uses cached URLs */}
         <div className='w-full h-80 bg-cover bg-center' style={heroStyle}></div>
 
         {/* Memorial Header */}
         <div className='relative text-center -mt-20 mb-8'>
           <div className='relative w-36 h-36 mx-auto mb-4 rounded-full overflow-hidden bg-white border-4 border-white shadow-md'>
-            {memorial.memorialPhoto ? (
+            {mainPhoto ? (
               <Image
-                src={memorial.memorialPhoto}
+                src={mainPhoto}
                 alt={fullName}
                 fill
                 className='object-cover'

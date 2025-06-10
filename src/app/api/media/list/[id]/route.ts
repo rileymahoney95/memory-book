@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getServerSession(authOptions);
@@ -13,7 +13,8 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const memorialId = params.id;
+    const resolvedParams = await params;
+    const memorialId = resolvedParams.id;
     const searchParams = request.nextUrl.searchParams;
     const lastKeyParam = searchParams.get('lastKey');
     const limit = parseInt(searchParams.get('limit') || '10');

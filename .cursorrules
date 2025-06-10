@@ -1,0 +1,197 @@
+# MemoryBook Project Intelligence
+
+## Project Context
+
+MemoryBook is a Next.js 15-based digital memorial platform that allows families to create, manage, and share multimedia memorials for their loved ones. This is a respectful, grief-sensitive application requiring thoughtful UI/UX design.
+
+## Critical Implementation Paths
+
+### Authentication Flow
+
+- Use NextAuth.js with Google OAuth as primary method
+- Session validation pattern: `const session = await getServerSession(authOptions);`
+- Always check `session?.user?.email` before proceeding with authenticated operations
+- Fallback to session user email when userId not explicitly provided
+
+### Media Upload Architecture
+
+- **Existing S3 System**: Presigned URL system is fully implemented and working
+- **Upload Pattern**: Client → API endpoint → Presigned URL → Direct S3 upload
+- **API Endpoint**: `/api/media/upload` handles presigned URL generation
+- **File Validation**: ALLOWED_MIME_TYPES enforced by mediaType
+- **CORS**: Already configured for direct S3 uploads
+
+### Database Design Patterns
+
+- **DynamoDB Single Table**: Use PK/SK pattern for all entities
+- **User Records**: PK="USER#${userId}", SK="PROFILE"
+- **Memorial Records**: PK="MEMORIAL#${memorialId}", SK="INFO|CONTRIBUTOR|MEDIA"
+- **Consistent Error Handling**: Return structured JSON errors with status codes
+
+## User Experience Priorities
+
+### Emotional Context Sensitivity
+
+- This app serves families in grief - prioritize simplicity and respect
+- Avoid complex workflows during memorial creation
+- Use gentle, supportive language throughout UI
+- Provide clear progress indicators for multi-step processes
+
+### Mobile-First Approach
+
+- Families often use phones to capture and share memories
+- Ensure excellent mobile upload experience
+- Optimize image handling for various device capabilities
+- Test thoroughly on mobile devices
+
+### Performance Considerations
+
+- Large media files are core to the product
+- Implement progressive loading for galleries
+- Use Next.js Image component for optimization
+- Consider lazy loading for media-heavy pages
+
+## Technical Patterns
+
+### API Route Structure
+
+```
+/api/
+├── auth/[...nextauth]/    # NextAuth configuration
+├── users/                 # User management
+├── memorials/            # Memorial CRUD
+├── media/                # Media operations (upload working)
+└── payments/             # Stripe integration (future)
+```
+
+### Component Architecture
+
+- Compound components for complex UI (MemorialGallery.Header, etc.)
+- Custom hooks for data fetching (useMemorialData, useMediaUpload)
+- Provider pattern for shared state within memorial context
+- Separate UI components from business logic
+
+### Error Handling Strategy
+
+- Graceful degradation for non-critical features
+- Clear error messages appropriate for emotional context
+- Retry mechanisms for file uploads
+- Loading states for all async operations
+
+## AWS Integration Insights
+
+### S3 Configuration
+
+- Presigned URLs working correctly for secure uploads
+- CORS configured for web client uploads
+- File type validation prevents inappropriate uploads
+- Direct upload bypasses server memory limitations
+
+### DynamoDB Strategy
+
+- Single table design with composite keys
+- Global Secondary Indexes for user lookups
+- Batch operations for related data
+- Consistent read/write patterns
+
+## Development Workflow
+
+### Code Organization
+
+- Keep memorial-specific logic in `/memorial/` components
+- Media handling in `/media/` components
+- Reusable UI components in `/ui/` folder
+- Server actions for form handling where appropriate
+
+### Testing Strategy
+
+- Focus on critical paths: signup, memorial creation, media upload
+- Mock AWS services for unit tests
+- E2E tests for complete user journeys
+- Pay special attention to file upload flows
+
+### Environment Configuration
+
+- NextAuth URL and secret required
+- AWS credentials for S3 and DynamoDB
+- Stripe keys for payment processing (future)
+- Proper CORS configuration for production domains
+
+## Business Logic Considerations
+
+### Subscription Model
+
+- Free tier with basic features and storage limits
+- Premium tier with unlimited storage and advanced features
+- Enforce limits based on subscription status
+- Graceful handling of limit exceeded scenarios
+
+### Privacy Controls
+
+- Default to private memorials with invitation-based access
+- Clear privacy settings during memorial creation
+- Role-based permissions (owner, contributor, viewer)
+- Respect family wishes for content sharing
+
+### Data Preservation
+
+- Memorial content should feel permanent and secure
+- Implement soft deletes for important data
+- Regular backups for critical memorial content
+- Clear data retention policies
+
+## Common Pitfalls to Avoid
+
+### Technical
+
+- Don't bypass the existing S3 upload system - it's working correctly
+- Always validate file types and sizes before upload
+- Handle large file uploads gracefully (progress indicators)
+- Don't store large files in server memory
+
+### UX/UI
+
+- Avoid overwhelming users with too many options during setup
+- Don't use casual or inappropriate language for memorial context
+- Ensure mobile upload experience is smooth
+- Provide clear feedback for all user actions
+
+### Security
+
+- Always validate user permissions for memorial access
+- Sanitize all user inputs, especially memorial content
+- Use presigned URLs instead of direct file access
+- Implement rate limiting for API endpoints
+
+## Future Enhancement Patterns
+
+### Collaboration Features
+
+- Invitation system with email verification
+- Activity feeds for memorial updates
+- Comment/guestbook functionality
+- Notification system for contributors
+
+### Advanced Media Features
+
+- Video processing and thumbnails
+- Image optimization and multiple sizes
+- Batch upload capabilities
+- Media organization and tagging
+
+### Integration Opportunities
+
+- Email service for notifications and invitations
+- CDN for global media delivery
+- Analytics for memorial engagement
+- Social sharing capabilities
+
+## Key Success Factors
+
+1. **Respectful User Experience**: Every interaction should honor the memorial context
+2. **Reliable Media Handling**: Photos and videos are the heart of the product
+3. **Simple Onboarding**: Reduce friction during emotional and difficult times
+4. **Mobile Excellence**: Most family photos come from mobile devices
+5. **Performance**: Fast loading times show respect for users' time and grief
+
+Remember: This is not just a photo sharing app - it's a sacred space for families to honor their loved ones. Every design and technical decision should reflect this responsibility.

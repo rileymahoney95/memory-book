@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       dateOfDeath: body.dateOfDeath || null,
       shortBio: body.shortBio || null,
       memorialType: body.memorialType || 'virtual',
-      paymentInfo: null,
+      paymentInfo: undefined,
     };
 
     const dynamo = new DynamoMemorialsClient();

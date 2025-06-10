@@ -1,5 +1,5 @@
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import CreateMemorialForm from './create-memorial-form';
 
@@ -8,6 +8,12 @@ export default async function CreateMemorialPage() {
 
   if (!session?.user) {
     redirect('/signup');
+  }
+
+  // Ensure we have a userId from the session
+  if (!session.user.id) {
+    // If userId is not available, redirect to sign in to trigger user creation
+    redirect('/auth/sign-in');
   }
 
   return (

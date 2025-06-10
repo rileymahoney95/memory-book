@@ -1,5 +1,5 @@
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import Link from 'next/link';
@@ -116,7 +116,9 @@ export default async function MemorialPage({
                   >
                     {item.mediaType === 'image' ? (
                       <Image
-                        src={item.url || '/placeholder-image.jpg'}
+                        src={
+                          `/api/media/${item.s3Key}` || '/placeholder-image.jpg'
+                        }
                         alt={item.caption || 'Memory image'}
                         fill
                         className='object-cover'

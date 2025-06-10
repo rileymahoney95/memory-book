@@ -1,12 +1,12 @@
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import PaymentForm from './payment-form';
 
 export default async function PaymentPage({
   searchParams,
 }: {
-  searchParams: { memorialId: string };
+  searchParams: Promise<{ memorialId: string }>;
 }) {
   const session = await getServerSession(authOptions);
 
@@ -14,7 +14,8 @@ export default async function PaymentPage({
     redirect('/signup');
   }
 
-  if (!searchParams.memorialId) {
+  const resolvedSearchParams = await searchParams;
+  if (!resolvedSearchParams.memorialId) {
     redirect('/onboarding/create-memorial');
   }
 
@@ -26,7 +27,7 @@ export default async function PaymentPage({
       </div>
       <PaymentForm
         userId={session.user.id}
-        memorialId={searchParams.memorialId}
+        memorialId={resolvedSearchParams.memorialId}
       />
     </div>
   );
