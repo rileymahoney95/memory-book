@@ -108,7 +108,7 @@ npm update next@latest axios@latest aws-cdk-lib@latest
 - Sanitize all user inputs before database operations
 - Add length limits and character restrictions
 
-### 6. Excessive Information Disclosure in Logs  **WIP**
+### 6. Excessive Information Disclosure in Logs **WIP**
 
 **Issue**: 50+ console.log statements potentially exposing sensitive data:
 
