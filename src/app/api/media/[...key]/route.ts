@@ -3,7 +3,12 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { S3MediaStorage } from '@/lib/s3/s3-client';
 import { urlCache } from '@/lib/s3/url-cache';
-import { GetObjectCommand } from '@aws-sdk/client-s3';
+import {
+  logApiRequest,
+  logApiResponse,
+  logError,
+  logSecurityEvent,
+} from '@/lib/logger';
 
 // Cache presigned URLs for 1 hour and 50 minutes (since they expire in 2 hours)
 const CACHE_MAX_AGE = 110 * 60;
@@ -12,14 +17,15 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ key: string[] }> }
 ) {
+  let s3Key: string;
   try {
     const resolvedParams = await params;
     const { key } = resolvedParams;
     // Ensure params.key is an array and join it
     const keySegments = Array.isArray(key) ? key : [key];
-    const s3Key = keySegments.join('/');
+    s3Key = keySegments.join('/');
 
-    console.log(`Processing request for S3 key: ${s3Key}`);
+    logApiRequest('GET', `/api/media/${s3Key}`);
 
     // For memorial photos and public content, allow without authentication
     // For private media in memorials, we might want authentication later
@@ -72,17 +78,18 @@ export async function GET(
         },
       });
     } catch (s3Error) {
-      console.error('S3 Error:', s3Error);
+      logError(s3Error as Error, {
+        endpoint: '/api/media/[...key]',
+        s3Key: s3Key,
+      });
       return NextResponse.json(
         { error: 'Failed to fetch file from S3' },
         { status: 500 }
       );
     }
   } catch (error) {
-    console.error('Media fetch error:', error);
-    console.error('Error details:', {
-      message: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
+    logError(error as Error, {
+      endpoint: '/api/media/[...key]',
     });
     return NextResponse.json(
       { error: 'Failed to fetch media' },
@@ -124,7 +131,9 @@ export async function DELETE(
       message: `Cache invalidated for key: ${s3Key}`,
     });
   } catch (error) {
-    console.error('Cache management error:', error);
+    logError(error as Error, {
+      endpoint: '/api/media/[...key]',
+    });
     return NextResponse.json(
       { error: 'Failed to manage cache' },
       { status: 500 }

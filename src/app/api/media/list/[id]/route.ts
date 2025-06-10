@@ -2,11 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
+import {
+  logApiRequest,
+  logApiResponse,
+  logError,
+  logSecurityEvent,
+} from '@/lib/logger';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let memorialId: string | undefined;
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
@@ -14,7 +21,7 @@ export async function GET(
     }
 
     const resolvedParams = await params;
-    const memorialId = resolvedParams.id;
+    memorialId = resolvedParams.id;
     const searchParams = request.nextUrl.searchParams;
     const lastKeyParam = searchParams.get('lastKey');
     const limit = parseInt(searchParams.get('limit') || '10');
@@ -24,7 +31,10 @@ export async function GET(
       try {
         lastKey = JSON.parse(lastKeyParam);
       } catch (e) {
-        console.error('Error parsing lastKey:', e);
+        logError(e as Error, {
+          endpoint: '/api/media/list/[id]',
+          memorialId,
+        });
       }
     }
 
@@ -40,7 +50,10 @@ export async function GET(
       lastKey: response.lastKey,
     });
   } catch (error) {
-    console.error('Error fetching media items:', error);
+    logError(error as Error, {
+      endpoint: '/api/media/list/[id]',
+      memorialId,
+    });
     return NextResponse.json(
       { error: 'Failed to fetch media items' },
       { status: 500 }

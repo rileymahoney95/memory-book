@@ -120,7 +120,7 @@ npm update next@latest axios@latest aws-cdk-lib@latest
 **Solution**:
 
 - Remove all console.log statements from production
-- Implement structured logging with Winston
+- Implement structured logging with Pino
 - Configure log levels by environment
 - Sanitize sensitive data in error messages
 
