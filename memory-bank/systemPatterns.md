@@ -342,6 +342,331 @@ const validateMemorialInput = (input: unknown) => {
 }
 ```
 
+## Logging System Architecture ⭐ **NEW - PRODUCTION READY**
+
+### 1. Centralized Pino Configuration
+
+**Core Logger Setup** (`src/lib/logger.ts`):
+
+```typescript
+// Environment-specific logging configuration
+const logger = pino({
+  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  transport:
+    process.env.NODE_ENV === 'development'
+      ? {
+          target: 'pino-pretty',
+          options: {
+            colorize: true,
+            translateTime: 'HH:MM:ss.l',
+            ignore: 'pid,hostname',
+          },
+        }
+      : undefined,
+  formatters: {
+    level: (label) => ({ level: label }),
+  },
+  base: {
+    env: process.env.NODE_ENV,
+    service: 'memorybook',
+  },
+});
+```
+
+### 2. Security-First Serializers
+
+**Data Protection Patterns**:
+
+```typescript
+// Request serializer - excludes sensitive headers
+req: (req) => ({
+  method: req.method,
+  url: req.url,
+  headers: {
+    'user-agent': req.headers?.['user-agent'],
+    'content-type': req.headers?.['content-type'],
+    // Authorization headers intentionally excluded
+  },
+}),
+
+// User serializer - redacts emails in production
+user: (user) => ({
+  userId: user.userId,
+  email: process.env.NODE_ENV === 'production' ? '[REDACTED]' : user.email,
+  name: user.name,
+  role: user.role,
+}),
+
+// Memorial serializer - only safe fields
+memorial: (memorial) => ({
+  memorialId: memorial.memorialId,
+  firstName: memorial.firstName,
+  lastName: memorial.lastName,
+  ownerUserId: memorial.ownerUserId,
+  status: memorial.status,
+  // Sensitive content intentionally excluded
+}),
+```
+
+### 3. Module-Specific Logger Pattern
+
+**Organized Logging Architecture**:
+
+```typescript
+// Create specialized loggers for different system components
+export const authLogger = logger.child({ module: 'auth' });
+export const memorialLogger = logger.child({ module: 'memorial' });
+export const mediaLogger = logger.child({ module: 'media' });
+export const dbLogger = logger.child({ module: 'database' });
+export const apiLogger = logger.child({ module: 'api' });
+```
+
+### 4. Structured Logging Helpers
+
+**Common Logging Patterns**:
+
+```typescript
+// API request/response logging
+export function logApiRequest(method: string, path: string, userId?: string) {
+  apiLogger.info(
+    {
+      action: 'api_request',
+      method,
+      path,
+      userId,
+      timestamp: Date.now(),
+    },
+    `${method} ${path}`
+  );
+}
+
+export function logApiResponse(
+  method: string,
+  path: string,
+  status: number,
+  duration: number,
+  userId?: string
+) {
+  apiLogger.info(
+    {
+      action: 'api_response',
+      method,
+      path,
+      status,
+      duration,
+      userId,
+    },
+    `${method} ${path} - ${status} (${duration}ms)`
+  );
+}
+
+// Security event logging
+export function logSecurityEvent(event: string, context: Record<string, any>) {
+  authLogger.warn(
+    {
+      action: 'security_event',
+      event,
+      ...context,
+      timestamp: Date.now(),
+    },
+    `Security event: ${event}`
+  );
+}
+
+// Error logging with context
+export function logError(error: Error, context: Record<string, any> = {}) {
+  logger.error(
+    {
+      action: 'error',
+      err: error,
+      ...context,
+    },
+    error.message
+  );
+}
+```
+
+### 5. Authentication Logging Patterns
+
+**Security Event Tracking**:
+
+```typescript
+// User authentication events
+authLogger.info(
+  {
+    action: 'user_signin_event',
+    userId: user.id,
+    provider: account?.provider,
+    isNewUser: !!isNewUser,
+  },
+  'User signed in successfully'
+);
+
+// Security violations
+logSecurityEvent('signin_blocked_missing_data', {
+  hasEmail: !!user.email,
+  hasName: !!user.name,
+  hasProviderId: !!account?.providerAccountId,
+  provider: account?.provider,
+});
+
+// User lifecycle events
+authLogger.info(
+  {
+    action: 'user_created',
+    userId,
+    provider,
+  },
+  'New user created successfully'
+);
+```
+
+### 6. Database Operation Logging
+
+**Performance and Audit Tracking**:
+
+```typescript
+// Query performance monitoring
+dbLogger.info(
+  {
+    action: 'memorial_query',
+    operation: 'getMemorial',
+    memorialId,
+    duration: queryTime,
+    resultFound: !!result,
+  },
+  `Memorial query completed in ${queryTime}ms`
+);
+
+// Operation success/failure tracking
+dbLogger.info(
+  {
+    action: 'memorial_created',
+    memorialId: memorial.memorialId,
+    ownerUserId: memorial.ownerUserId,
+    fieldsCount: Object.keys(memorial).length,
+  },
+  'Memorial created in DynamoDB'
+);
+```
+
+### 7. Media Operations Logging
+
+**File Security and Performance**:
+
+```typescript
+// Upload security validation
+mediaLogger.info(
+  {
+    action: 's3_presigned_post_create',
+    memorialId,
+    userId,
+    mediaType,
+    filename: filename.substring(0, 50), // Truncated for security
+    contentType,
+    s3Key: key,
+  },
+  'Creating presigned POST for S3 upload'
+);
+
+// File operation monitoring
+mediaLogger.info(
+  {
+    action: 's3_list_media_success',
+    memorialId,
+    itemCount: items.length,
+    hasNextCursor: !!response.NextContinuationToken,
+  },
+  `Listed ${items.length} media items for memorial`
+);
+```
+
+### 8. API Route Logging Integration
+
+**Comprehensive Request Tracking**:
+
+```typescript
+export async function PUT(request: NextRequest, { params }: RouteParams) {
+  const startTime = Date.now();
+
+  try {
+    logApiRequest('PUT', '/api/memorial/[id]/update');
+
+    // ... business logic ...
+
+    const duration = Date.now() - startTime;
+    logApiResponse(
+      'PUT',
+      `/api/memorial/${memorialId}/update`,
+      200,
+      duration,
+      userId
+    );
+
+    return NextResponse.json(response);
+  } catch (error) {
+    const duration = Date.now() - startTime;
+
+    logError(error as Error, {
+      endpoint: '/api/memorial/[id]/update',
+      memorialId,
+      action: 'memorial_update_failed',
+    });
+
+    logApiResponse('PUT', '/api/memorial/[id]/update', 500, duration);
+
+    return NextResponse.json(errorResponse, { status: 500 });
+  }
+}
+```
+
+### 9. Production Log Format
+
+**Structured JSON for Monitoring**:
+
+```json
+{
+  "level": "info",
+  "time": 1749522735944,
+  "env": "production",
+  "service": "memorybook",
+  "module": "memorial",
+  "action": "memorial_created",
+  "memorialId": "abc-123-def",
+  "userId": "user-456-ghi",
+  "fieldsCount": 8,
+  "msg": "Memorial created in DynamoDB"
+}
+```
+
+### 10. Development Log Format
+
+**Human-Readable for Debugging**:
+
+```
+[16:32:15.944] INFO (memorybook/memorial): Memorial created in DynamoDB
+    memorialId: "abc-123-def"
+    userId: "user-456-ghi"
+    action: "memorial_created"
+    fieldsCount: 8
+```
+
+### 11. Security Benefits
+
+**Information Protection**:
+
+- **Automatic Redaction**: Sensitive data like emails automatically redacted in production
+- **Safe Error Messages**: Generic client responses, detailed server logging
+- **Header Filtering**: Authorization headers excluded from request logs
+- **Context Logging**: Operation context without exposing sensitive business data
+
+**Audit and Compliance**:
+
+- **Security Events**: Failed logins, authorization violations tracked and categorized
+- **Operation Trails**: Complete audit trail for all database and file operations
+- **Performance Monitoring**: Request timing and success/failure rates
+- **Error Correlation**: Link errors to specific operations and users for debugging
+
 ## Testing Patterns
 
 ### 1. Testing Strategy
