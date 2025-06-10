@@ -8,6 +8,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { BaseDynamoClient } from './dynamo-client';
 import { MemorialRecord } from './types/memorial.record';
+import { dbLogger } from '@/lib/logger';
 
 export class DynamoMemorialsClient extends BaseDynamoClient {
   private tableName: string;
@@ -23,48 +24,151 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
       createdAt: new Date().toISOString(),
     };
 
-    await this.client.send(
-      new PutCommand({
-        TableName: this.tableName,
-        Item: record,
-      })
+    dbLogger.info(
+      {
+        action: 'create_memorial',
+        memorialId: record.memorialId,
+        ownerUserId: record.ownerUserId,
+        tableName: this.tableName,
+      },
+      'Creating memorial in DynamoDB'
     );
 
-    return record;
+    try {
+      await this.client.send(
+        new PutCommand({
+          TableName: this.tableName,
+          Item: record,
+        })
+      );
+
+      dbLogger.info(
+        {
+          action: 'create_memorial_success',
+          memorialId: record.memorialId,
+          ownerUserId: record.ownerUserId,
+        },
+        'Memorial created successfully'
+      );
+
+      return record;
+    } catch (error) {
+      dbLogger.error(
+        {
+          action: 'create_memorial_failed',
+          memorialId: record.memorialId,
+          ownerUserId: record.ownerUserId,
+          err: error,
+        },
+        'Failed to create memorial in DynamoDB'
+      );
+      throw error;
+    }
   }
 
   async getMemorial(memorialId: string): Promise<MemorialRecord | null> {
-    const response = await this.client.send(
-      new GetCommand({
-        TableName: this.tableName,
-        Key: { memorialId },
-      })
+    dbLogger.debug(
+      {
+        action: 'get_memorial',
+        memorialId,
+        tableName: this.tableName,
+      },
+      'Retrieving memorial from DynamoDB'
     );
 
-    return (response.Item as MemorialRecord) || null;
+    try {
+      const response = await this.client.send(
+        new GetCommand({
+          TableName: this.tableName,
+          Key: { memorialId },
+        })
+      );
+
+      const memorial = (response.Item as MemorialRecord) || null;
+
+      dbLogger.debug(
+        {
+          action: 'get_memorial_result',
+          memorialId,
+          found: !!memorial,
+        },
+        memorial ? 'Memorial found' : 'Memorial not found'
+      );
+
+      return memorial;
+    } catch (error) {
+      dbLogger.error(
+        {
+          action: 'get_memorial_failed',
+          memorialId,
+          err: error,
+        },
+        'Failed to retrieve memorial from DynamoDB'
+      );
+      throw error;
+    }
   }
 
   async getMemorialsByCustomer(customerSlug: string) {
-    const response = await this.client.send(
-      new QueryCommand({
-        TableName: this.tableName,
-        IndexName: 'CustomerSlugIndex',
-        KeyConditionExpression: 'customerSlug = :customerSlug',
-        ExpressionAttributeValues: {
-          ':customerSlug': customerSlug,
-        },
-      })
+    dbLogger.debug(
+      {
+        action: 'get_memorials_by_customer',
+        customerSlug,
+        tableName: this.tableName,
+      },
+      'Querying memorials by customer slug'
     );
 
-    return response.Items as MemorialRecord[];
+    try {
+      const response = await this.client.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          IndexName: 'CustomerSlugIndex',
+          KeyConditionExpression: 'customerSlug = :customerSlug',
+          ExpressionAttributeValues: {
+            ':customerSlug': customerSlug,
+          },
+        })
+      );
+
+      const memorials = response.Items as MemorialRecord[];
+
+      dbLogger.info(
+        {
+          action: 'get_memorials_by_customer_success',
+          customerSlug,
+          count: memorials.length,
+        },
+        `Found ${memorials.length} memorials for customer`
+      );
+
+      return memorials;
+    } catch (error) {
+      dbLogger.error(
+        {
+          action: 'get_memorials_by_customer_failed',
+          customerSlug,
+          err: error,
+        },
+        'Failed to query memorials by customer'
+      );
+      throw error;
+    }
   }
 
   async updateMemorial(
     memorialId: string,
     updates: Partial<Omit<MemorialRecord, 'memorialId' | 'createdAt' | 'type'>>
   ): Promise<void> {
-    console.log('Updating memorial with ID:', memorialId);
-    console.log('Update payload:', JSON.stringify(updates, null, 2));
+    dbLogger.info(
+      {
+        action: 'update_memorial',
+        memorialId,
+        updateFields: Object.keys(updates),
+        tableName: this.tableName,
+      },
+      'Updating memorial in DynamoDB'
+    );
 
     // Filter out undefined values to avoid DynamoDB errors
     const filteredUpdates = Object.fromEntries(
@@ -72,7 +176,13 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
     );
 
     if (Object.keys(filteredUpdates).length === 0) {
-      console.warn('No valid updates to apply');
+      dbLogger.warn(
+        {
+          action: 'update_memorial_no_changes',
+          memorialId,
+        },
+        'No valid updates to apply'
+      );
       return;
     }
 
@@ -96,30 +206,93 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
       ),
     };
 
-    console.log('DynamoDB update params:', JSON.stringify(params, null, 2));
+    dbLogger.debug(
+      {
+        action: 'update_memorial_params',
+        memorialId,
+        updateExpression,
+        fieldsCount: Object.keys(filteredUpdates).length,
+      },
+      'Executing DynamoDB update'
+    );
 
     try {
       await this.client.send(new UpdateCommand(params));
-      console.log('Memorial update successful');
+
+      dbLogger.info(
+        {
+          action: 'update_memorial_success',
+          memorialId,
+          updatedFields: Object.keys(filteredUpdates),
+        },
+        'Memorial updated successfully'
+      );
     } catch (error) {
-      console.error('DynamoDB update error:', error);
+      dbLogger.error(
+        {
+          action: 'update_memorial_failed',
+          memorialId,
+          updateFields: Object.keys(filteredUpdates),
+          err: error,
+        },
+        'DynamoDB update failed'
+      );
       throw error;
     }
   }
 
   async deleteMemorial(memorialId: string): Promise<void> {
-    await this.client.send(
-      new DeleteCommand({
-        TableName: this.tableName,
-        Key: { memorialId },
-      })
+    dbLogger.warn(
+      {
+        action: 'delete_memorial',
+        memorialId,
+        tableName: this.tableName,
+      },
+      'Deleting memorial from DynamoDB'
     );
+
+    try {
+      await this.client.send(
+        new DeleteCommand({
+          TableName: this.tableName,
+          Key: { memorialId },
+        })
+      );
+
+      dbLogger.warn(
+        {
+          action: 'delete_memorial_success',
+          memorialId,
+        },
+        'Memorial deleted successfully'
+      );
+    } catch (error) {
+      dbLogger.error(
+        {
+          action: 'delete_memorial_failed',
+          memorialId,
+          err: error,
+        },
+        'Failed to delete memorial from DynamoDB'
+      );
+      throw error;
+    }
   }
 
   async searchMemorials(
     firstName: string,
     lastName: string
   ): Promise<MemorialRecord[]> {
+    dbLogger.info(
+      {
+        action: 'search_memorials',
+        hasFirstName: !!firstName,
+        hasLastName: !!lastName,
+        tableName: this.tableName,
+      },
+      'Searching memorials with scan operation'
+    );
+
     // Create a filter expression for the scan operation
     const nameExpressions: string[] = [];
     const expressionAttributeValues: Record<string, any> = {};
@@ -164,8 +337,34 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
       ExpressionAttributeValues: expressionAttributeValues,
     });
 
-    // Execute the scan
-    const response = await this.client.send(command);
-    return response.Items as MemorialRecord[];
+    try {
+      // Execute the scan
+      const response = await this.client.send(command);
+      const memorials = response.Items as MemorialRecord[];
+
+      dbLogger.info(
+        {
+          action: 'search_memorials_success',
+          resultCount: memorials.length,
+          scannedCount: response.ScannedCount,
+          hasFirstName: !!firstName,
+          hasLastName: !!lastName,
+        },
+        `Memorial search completed: ${memorials.length} results`
+      );
+
+      return memorials;
+    } catch (error) {
+      dbLogger.error(
+        {
+          action: 'search_memorials_failed',
+          hasFirstName: !!firstName,
+          hasLastName: !!lastName,
+          err: error,
+        },
+        'Memorial search failed'
+      );
+      throw error;
+    }
   }
 }

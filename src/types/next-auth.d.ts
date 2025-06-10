@@ -11,6 +11,9 @@ declare module 'next-auth' {
       email?: string | null;
       image?: string | null;
     };
+    // Security metadata
+    lastActivity?: number;
+    isActive?: boolean;
   }
 
   /**
@@ -28,6 +31,8 @@ declare module 'next-auth' {
 declare module 'next-auth/jwt' {
   /** Returned by the `jwt` callback and `getToken`, when using JWT sessions */
   interface JWT {
-    id: string;
+    id?: string;
+    email?: string | null;
+    iat?: number;
   }
 }

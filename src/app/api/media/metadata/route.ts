@@ -6,7 +6,7 @@ import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     const dynamo = new DynamoMediaClient();
     const record = await dynamo.createMediaRecord({
       memorialId,
-      userId: session.user.email,
+      userId: session.user.id,
       filename: key.split('/').pop() || '',
       mediaType,
       contentType,

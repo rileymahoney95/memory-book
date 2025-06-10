@@ -1,61 +1,376 @@
 import { NextAuthOptions } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import { DynamoUsersClient } from './dynamo/users-client';
+import { authLogger, logSecurityEvent, logError } from './logger';
+
+// Validate critical environment variables at startup
+function validateEnvironmentVariables() {
+  const requiredVars = {
+    NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
+    NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  };
+
+  const missingVars = Object.entries(requiredVars)
+    .filter(([_, value]) => !value)
+    .map(([key, _]) => key);
+
+  if (missingVars.length > 0) {
+    authLogger.fatal(
+      {
+        action: 'env_validation_failed',
+        missingVariables: missingVars,
+      },
+      `Missing required environment variables: ${missingVars.join(', ')}`
+    );
+    throw new Error(
+      `Missing required environment variables: ${missingVars.join(', ')}`
+    );
+  }
+
+  // Validate NEXTAUTH_SECRET strength
+  if (process.env.NEXTAUTH_SECRET && process.env.NEXTAUTH_SECRET.length < 32) {
+    authLogger.fatal(
+      {
+        action: 'weak_secret',
+        secretLength: process.env.NEXTAUTH_SECRET.length,
+      },
+      'NEXTAUTH_SECRET must be at least 32 characters long'
+    );
+    throw new Error(
+      'NEXTAUTH_SECRET must be at least 32 characters long for security'
+    );
+  }
+
+  authLogger.info(
+    {
+      action: 'env_validation_success',
+    },
+    'All required environment variables validated'
+  );
+}
+
+// Call validation at module load
+validateEnvironmentVariables();
+
+async function createOrGetUser(
+  email: string,
+  name: string,
+  providerId: string,
+  provider: string
+): Promise<string> {
+  const dynamoClient = new DynamoUsersClient();
+
+  try {
+    // First try to get existing user
+    const existingUser = await dynamoClient.getUserByEmail(email);
+
+    if (existingUser) {
+      authLogger.info(
+        {
+          action: 'user_signin_existing',
+          userId: existingUser.userId,
+          provider,
+        },
+        'Existing user signed in'
+      );
+      return existingUser.userId;
+    }
+
+    // Create new user
+    const userId = crypto.randomUUID();
+    const newUser = {
+      userId,
+      email,
+      name,
+      provider,
+      providerId,
+      role: 'user' as const,
+      createdAt: new Date().toISOString(),
+    };
+
+    await dynamoClient.createUser(newUser);
+
+    authLogger.info(
+      {
+        action: 'user_created',
+        userId,
+        provider,
+      },
+      'New user created successfully'
+    );
+
+    return userId;
+  } catch (error) {
+    logError(error as Error, {
+      action: 'user_creation_failed',
+      email: '[REDACTED]', // Don't log actual email
+      provider,
+    });
+    throw error;
+  }
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
     GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID || '',
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
-    // Add more providers here (GitHub, Credentials, etc.) if needed
   ],
-  secret: process.env.NEXTAUTH_SECRET,
-  pages: {
-    signIn: '/auth/sign-in',
+
+  // Enhanced session configuration for security
+  session: {
+    strategy: 'jwt',
+    maxAge: 30 * 24 * 60 * 60, // 30 days
+    updateAge: 24 * 60 * 60, // 24 hours
   },
+
+  // Enhanced JWT configuration
+  jwt: {
+    maxAge: 30 * 24 * 60 * 60, // 30 days
+  },
+
+  // Security-enhanced cookie configuration
+  cookies: {
+    sessionToken: {
+      name:
+        process.env.NODE_ENV === 'production'
+          ? '__Secure-next-auth.session-token'
+          : 'next-auth.session-token',
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NODE_ENV === 'production',
+      },
+    },
+    callbackUrl: {
+      name:
+        process.env.NODE_ENV === 'production'
+          ? '__Secure-next-auth.callback-url'
+          : 'next-auth.callback-url',
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NODE_ENV === 'production',
+      },
+    },
+    csrfToken: {
+      name:
+        process.env.NODE_ENV === 'production'
+          ? '__Host-next-auth.csrf-token'
+          : 'next-auth.csrf-token',
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NODE_ENV === 'production',
+      },
+    },
+  },
+
   callbacks: {
     async signIn({ user, account, profile }) {
       try {
-        // Create or get user in database with UUID
-        if (user.email && user.name) {
-          const usersClient = new DynamoUsersClient();
-          await usersClient.createOrGetUser(user.email, user.name);
+        // Validate required user data
+        if (!user.email || !user.name || !account?.providerAccountId) {
+          logSecurityEvent('signin_blocked_missing_data', {
+            hasEmail: !!user.email,
+            hasName: !!user.name,
+            hasProviderId: !!account?.providerAccountId,
+            provider: account?.provider,
+          });
+          authLogger.warn(
+            {
+              action: 'signin_blocked',
+              reason: 'missing_required_data',
+              provider: account?.provider,
+            },
+            'SignIn blocked: Missing required user data'
+          );
+          return false;
         }
+
+        // Create or get user and store userId for session
+        const userId = await createOrGetUser(
+          user.email,
+          user.name,
+          account.providerAccountId,
+          account.provider || 'unknown'
+        );
+
+        // Store userId in user object for session callback
+        user.id = userId;
+
         return true;
       } catch (error) {
-        console.error('Error creating/getting user:', error);
-        // Still allow sign in even if user creation fails
-        return true;
+        logError(error as Error, {
+          action: 'signin_failed',
+          provider: account?.provider,
+        });
+        authLogger.error(
+          {
+            action: 'signin_error',
+            provider: account?.provider,
+            err: error,
+          },
+          'SignIn failed due to error'
+        );
+        return false;
       }
     },
+
     async session({ session, token }) {
       try {
-        if (session.user?.email) {
-          const usersClient = new DynamoUsersClient();
-          const userRecord = await usersClient.getUserByEmail(
-            session.user.email
-          );
-          if (userRecord) {
-            // Add userId to session
-            session.user.id = userRecord.userId;
-          }
+        // Add userId to session from token
+        if (token.sub) {
+          session.user.id = token.sub;
         }
+
+        // Security: Don't log actual session content, just metadata
+        authLogger.debug(
+          {
+            action: 'session_created',
+            userId: session.user.id,
+            hasEmail: !!session.user?.email,
+          },
+          'Session created successfully'
+        );
+
+        return session;
       } catch (error) {
-        console.error('Error getting user for session:', error);
+        logError(error as Error, {
+          action: 'session_creation_failed',
+        });
+        authLogger.error(
+          {
+            action: 'session_error',
+            err: error,
+          },
+          'Session creation failed'
+        );
+        throw error;
       }
-      return session;
     },
-    async jwt({ token, user, account, profile }) {
-      return token;
-    },
-    async redirect({ url, baseUrl }) {
-      // Allows relative callback URLs
-      if (url.startsWith('/')) return `${baseUrl}${url}`;
-      // Allows callback URLs on the same origin
-      else if (new URL(url).origin === baseUrl) return url;
-      return baseUrl;
+
+    async jwt({ token, user, account }) {
+      try {
+        // Store userId in token when user signs in
+        if (user?.id) {
+          token.sub = user.id;
+        }
+
+        return token;
+      } catch (error) {
+        logError(error as Error, {
+          action: 'jwt_processing_failed',
+        });
+        authLogger.error(
+          {
+            action: 'jwt_error',
+            err: error,
+          },
+          'JWT processing failed'
+        );
+        throw error;
+      }
     },
   },
-  // ...additional NextAuth configuration (callbacks, session, jwt, etc.)
+
+  events: {
+    async signIn({ user, account, profile, isNewUser }) {
+      authLogger.info(
+        {
+          action: 'user_signin_event',
+          userId: user.id,
+          provider: account?.provider,
+          isNewUser: !!isNewUser,
+        },
+        'User signed in successfully'
+      );
+    },
+
+    async signOut({ token }) {
+      authLogger.info(
+        {
+          action: 'user_signout_event',
+          userId: token?.sub,
+        },
+        'User signed out'
+      );
+    },
+
+    async createUser({ user }) {
+      authLogger.info(
+        {
+          action: 'user_creation_event',
+          userId: user.id,
+        },
+        'User creation event triggered'
+      );
+    },
+
+    async updateUser({ user }) {
+      authLogger.info(
+        {
+          action: 'user_update_event',
+          userId: user.id,
+        },
+        'User profile updated'
+      );
+    },
+
+    async linkAccount({ user, account }) {
+      authLogger.info(
+        {
+          action: 'account_linked_event',
+          userId: user.id,
+          provider: account.provider,
+        },
+        'Account linked to user'
+      );
+    },
+  },
+
+  pages: {
+    error: '/auth/error',
+  },
+
+  // Enable debug only in development
+  debug: process.env.NODE_ENV === 'development',
+
+  logger: {
+    error: (code: any, metadata?: any) => {
+      logError(new Error(`NextAuth Error: ${code}`), {
+        action: 'nextauth_error',
+        code,
+        metadata,
+      });
+    },
+    warn: (code: any) => {
+      authLogger.warn(
+        {
+          action: 'nextauth_warning',
+          code,
+        },
+        `NextAuth Warning: ${code}`
+      );
+    },
+    debug: (code: any, metadata?: any) => {
+      // Only log debug in development
+      if (process.env.NODE_ENV === 'development') {
+        authLogger.debug(
+          {
+            action: 'nextauth_debug',
+            code,
+            metadata,
+          },
+          `NextAuth Debug: ${code}`
+        );
+      }
+    },
+  },
 };

@@ -1,50 +1,69 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import {
+  requireAuthentication,
+  createAuthErrorResponse,
+} from '@/lib/auth-utils';
 import { S3MediaStorage } from '@/lib/s3/s3-client';
-import { ALLOWED_MIME_TYPES } from '@/lib/s3/types';
+import {
+  photoUploadSchema,
+  handleValidationError,
+  type PhotoUploadInput,
+} from '@/lib/validation/memorial-schemas';
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    // Use standardized authentication
+    const session = await requireAuthentication();
+
+    // Parse and validate request body
+    const rawBody = await request.json();
+
+    // Validate input using Zod schema
+    const validationResult = photoUploadSchema.safeParse(rawBody);
+
+    if (!validationResult.success) {
+      const errorResponse = handleValidationError(validationResult.error);
+      return NextResponse.json(errorResponse, { status: 400 });
     }
 
-    const body = await request.json();
-    const {
-      memorialId,
-      filename,
-      contentType,
-      isMainPhoto = true,
-      coverIndex = 0,
-    } = body;
+    const validatedData: PhotoUploadInput = validationResult.data;
 
-    // Validate content type
-    if (!ALLOWED_MIME_TYPES.image.includes(contentType)) {
-      return NextResponse.json(
-        {
-          error: `Invalid content type ${contentType}`,
-        },
-        { status: 400 }
-      );
-    }
-
+    // Generate upload URL using validated and sanitized data
     const s3Client = new S3MediaStorage();
     const result = await s3Client.createMemorialPhotoUpload(
-      memorialId,
+      validatedData.memorialId,
       session.user.id,
-      filename,
-      contentType,
-      isMainPhoto,
-      coverIndex
+      validatedData.filename,
+      validatedData.contentType,
+      validatedData.isMainPhoto,
+      validatedData.coverIndex
     );
 
-    return NextResponse.json(result);
+    return NextResponse.json({
+      ...result,
+      message: 'Upload URL generated successfully',
+      timestamp: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('Memorial photo upload error:', error);
+    // Handle authentication errors
+    if (error instanceof Error && error.message === 'Authentication required') {
+      return createAuthErrorResponse();
+    }
+
+    // Log error details for debugging (server-side only)
+    console.error('Memorial photo upload error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      timestamp: new Date().toISOString(),
+    });
+
+    // Return generic error to client
     return NextResponse.json(
-      { error: 'Failed to generate upload URL' },
+      {
+        error: 'Internal Server Error',
+        message: 'Failed to generate upload URL. Please try again.',
+        timestamp: new Date().toISOString(),
+      },
       { status: 500 }
     );
   }
