@@ -43,7 +43,7 @@ function validateEnvironmentVariables() {
     );
   }
 
-  authLogger.info(
+  authLogger.debug(
     {
       action: 'env_validation_success',
     },

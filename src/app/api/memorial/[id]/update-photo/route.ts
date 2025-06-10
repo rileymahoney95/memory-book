@@ -3,14 +3,34 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { S3MediaStorage } from '@/lib/s3/s3-client';
+import {
+  memorialLogger,
+  logApiRequest,
+  logApiResponse,
+  logError,
+  logSecurityEvent,
+} from '@/lib/logger';
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startTime = Date.now();
+
   try {
+    logApiRequest('POST', '/api/memorial/[id]/update-photo');
+
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
+      logSecurityEvent('memorial_photo_update_unauthorized', {
+        endpoint: '/api/memorial/[id]/update-photo',
+        hasSession: !!session,
+        hasUserId: !!session?.user?.id,
+      });
+
+      const duration = Date.now() - startTime;
+      logApiResponse('POST', '/api/memorial/[id]/update-photo', 401, duration);
+
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -18,6 +38,18 @@ export async function POST(
     const memorialId = resolvedParams.id;
     const body = await request.json();
     const { photoKey, isMainPhoto = true, coverIndex = 0 } = body;
+
+    memorialLogger.info(
+      {
+        action: 'memorial_photo_update_request',
+        memorialId,
+        userId: session.user.id,
+        photoKey: photoKey?.substring(0, 50), // Truncate for security
+        isMainPhoto,
+        coverIndex,
+      },
+      'Memorial photo update request received'
+    );
 
     // Get S3 signed URL for the uploaded photo
     const s3Client = new S3MediaStorage();
@@ -34,6 +66,16 @@ export async function POST(
         memorialPhoto: photoUrl,
         memorialPhotoKey: photoKey, // Store the key for future reference
       });
+
+      memorialLogger.info(
+        {
+          action: 'memorial_main_photo_updated',
+          memorialId,
+          userId: session.user.id,
+          photoKey: photoKey?.substring(0, 50),
+        },
+        'Memorial main photo updated successfully'
+      );
     } else {
       // Get current memorial to access existing cover photos
       const memorial = await dynamo.getMemorial(memorialId);
@@ -55,13 +97,58 @@ export async function POST(
         coverPhotos,
         coverPhotoKeys,
       });
+
+      memorialLogger.info(
+        {
+          action: 'memorial_cover_photo_updated',
+          memorialId,
+          userId: session.user.id,
+          coverIndex,
+          photoKey: photoKey?.substring(0, 50),
+          totalCoverPhotos: coverPhotos.length,
+        },
+        `Memorial cover photo ${coverIndex + 1} updated successfully`
+      );
     }
 
-    return NextResponse.json({ photoUrl });
+    const duration = Date.now() - startTime;
+    logApiResponse(
+      'POST',
+      '/api/memorial/[id]/update-photo',
+      200,
+      duration,
+      session.user.id
+    );
+
+    return NextResponse.json({
+      photoUrl,
+      message: 'Memorial photo updated successfully',
+      timestamp: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('Memorial photo update error:', error);
+    const duration = Date.now() - startTime;
+
+    logError(error as Error, {
+      endpoint: '/api/memorial/[id]/update-photo',
+      action: 'memorial_photo_update_failed',
+    });
+
+    memorialLogger.error(
+      {
+        action: 'memorial_photo_update_error',
+        err: error,
+      },
+      'Memorial photo update failed with error'
+    );
+
+    logApiResponse('POST', '/api/memorial/[id]/update-photo', 500, duration);
+
     return NextResponse.json(
-      { error: 'Failed to update memorial photo' },
+      {
+        error: 'Internal Server Error',
+        message: 'Failed to update memorial photo. Please try again.',
+        timestamp: new Date().toISOString(),
+      },
       { status: 500 }
     );
   }

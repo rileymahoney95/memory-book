@@ -1,4 +1,6 @@
 import pino from 'pino';
+// Import pino-pretty directly to help bundlers resolve the transport target
+import 'pino-pretty';
 
 // Create the base logger configuration
 const logger = pino({

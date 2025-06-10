@@ -1,10 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import MediaDisplay from '@/app/components/media-display/media-display';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { createPortal } from 'react-dom';
-import Image from 'next/image';
 
 interface MediaGalleryClientProps {
   initialItems: MediaRecord[];
