@@ -389,12 +389,12 @@ export default function ThemedSharePage({
 
   return (
     <div className='min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100'>
-      <main className='container py-8'>
+      <div className='max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-8'>
         {/* Memory Form */}
-        <Card className='border-none shadow-xl bg-white/90 backdrop-blur max-w-4xl'>
-          <CardHeader>
-            <CardTitle className='flex items-center gap-2'>
-              <Heart className='h-5 w-5 text-amber-500' />
+        <Card className='border-none shadow-xl bg-white/90 backdrop-blur-sm border border-gray-100'>
+          <CardHeader className='pb-6'>
+            <CardTitle className='flex items-center gap-3 text-xl font-semibold text-gray-800'>
+              <Heart className='h-6 w-6 text-amber-500' />
               Create Your Memory
             </CardTitle>
           </CardHeader>
@@ -404,44 +404,62 @@ export default function ThemedSharePage({
               onValueChange={handleTabChange}
               className='w-full'
             >
-              <TabsList className='grid w-full grid-cols-4 mb-6'>
-                <TabsTrigger value='text' className='flex items-center gap-2'>
+              <TabsList className='grid w-full grid-cols-4 mb-8 bg-white/90 backdrop-blur-sm shadow-sm'>
+                <TabsTrigger
+                  value='text'
+                  className='flex items-center gap-2 text-sm font-medium'
+                >
                   <FileText className='h-4 w-4' />
                   Text
                 </TabsTrigger>
-                <TabsTrigger value='photos' className='flex items-center gap-2'>
+                <TabsTrigger
+                  value='photos'
+                  className='flex items-center gap-2 text-sm font-medium'
+                >
                   <ImageIcon className='h-4 w-4' />
                   Photos
                   {photos.length > 0 && (
-                    <Badge variant='secondary'>{photos.length}</Badge>
+                    <Badge variant='secondary' className='ml-1 text-xs'>
+                      {photos.length}
+                    </Badge>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value='videos' className='flex items-center gap-2'>
+                <TabsTrigger
+                  value='videos'
+                  className='flex items-center gap-2 text-sm font-medium'
+                >
                   <Video className='h-4 w-4' />
                   Videos
                   {videos.length > 0 && (
-                    <Badge variant='secondary'>{videos.length}</Badge>
+                    <Badge variant='secondary' className='ml-1 text-xs'>
+                      {videos.length}
+                    </Badge>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value='audio' className='flex items-center gap-2'>
+                <TabsTrigger
+                  value='audio'
+                  className='flex items-center gap-2 text-sm font-medium'
+                >
                   <Mic className='h-4 w-4' />
                   Audio
                   {audioRecordings.length > 0 && (
-                    <Badge variant='secondary'>{audioRecordings.length}</Badge>
+                    <Badge variant='secondary' className='ml-1 text-xs'>
+                      {audioRecordings.length}
+                    </Badge>
                   )}
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value='text' className='space-y-4'>
+              <TabsContent value='text' className='space-y-6'>
                 <div>
                   <Label
                     htmlFor='memory-text'
-                    className='text-base font-medium'
+                    className='text-base font-semibold text-gray-800'
                   >
                     Share your memory
                   </Label>
-                  <p className='text-sm text-muted-foreground mb-2'>
-                    Tell us about a special moment, story, or memory you have of
+                  <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
+                    Tell us about a special moment, story, or memory you have of{' '}
                     {firstName}
                   </p>
                   <Textarea
@@ -449,11 +467,11 @@ export default function ThemedSharePage({
                     placeholder={`I remember when ${firstName}...`}
                     value={textMemory}
                     onChange={(e) => setTextMemory(e.target.value)}
-                    className='min-h-[200px] resize-none focus:ring-amber-500 focus:border-amber-500'
+                    className='min-h-[200px] resize-none focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white/90 backdrop-blur-sm shadow-sm border border-gray-300 rounded-lg'
                     maxLength={10000}
                   />
-                  <div className='flex justify-between items-center mt-2'>
-                    <span className='text-sm text-muted-foreground'>
+                  <div className='flex justify-between items-center mt-3'>
+                    <span className='text-sm text-gray-500'>
                       {textMemory.length}/10,000 characters
                     </span>
                     <Progress
@@ -464,10 +482,12 @@ export default function ThemedSharePage({
                 </div>
               </TabsContent>
 
-              <TabsContent value='photos' className='space-y-4'>
+              <TabsContent value='photos' className='space-y-6'>
                 <div>
-                  <Label className='text-base font-medium'>Upload Photos</Label>
-                  <p className='text-sm text-muted-foreground mb-4'>
+                  <Label className='text-base font-semibold text-gray-800'>
+                    Upload Photos
+                  </Label>
+                  <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
                     Share photos that capture special memories with {firstName}
                   </p>
 
@@ -493,23 +513,26 @@ export default function ThemedSharePage({
                   <Button
                     onClick={() => fileInputRef.current?.click()}
                     variant='outline'
-                    className='w-full h-32 border-2 border-dashed border-amber-300 hover:border-amber-400 hover:bg-amber-50'
+                    className='w-full h-32 border-2 border-dashed border-orange-300 hover:border-orange-400 hover:bg-orange-50 transition-all duration-200 bg-white/90 backdrop-blur-sm shadow-sm'
                   >
                     <div className='text-center'>
-                      <Camera className='h-8 w-8 text-amber-500 mx-auto mb-2' />
-                      <p className='text-sm font-medium'>
+                      <Camera className='h-8 w-8 text-orange-500 mx-auto mb-2' />
+                      <p className='text-sm font-medium text-gray-700'>
                         Or click to upload additional photos
                       </p>
-                      <p className='text-xs text-muted-foreground'>
+                      <p className='text-xs text-gray-500'>
                         PNG, JPG, GIF up to 15MB each
                       </p>
                     </div>
                   </Button>
 
                   {photos.length > 0 && (
-                    <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mt-4'>
+                    <div className='grid grid-cols-1 md:grid-cols-2 gap-6 mt-6'>
                       {photos.map((photo) => (
-                        <Card key={photo.id} className='overflow-hidden'>
+                        <Card
+                          key={photo.id}
+                          className='overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100'
+                        >
                           <div className='relative'>
                             <img
                               src={photo.preview || '/placeholder.svg'}
@@ -519,7 +542,7 @@ export default function ThemedSharePage({
                             <Button
                               size='sm'
                               variant='destructive'
-                              className='absolute top-2 right-2'
+                              className='absolute top-2 right-2 shadow-lg'
                               onClick={() => removeFile(photo.id, 'photo')}
                             >
                               <Trash2 className='h-4 w-4' />
@@ -528,7 +551,7 @@ export default function ThemedSharePage({
                           <CardContent className='p-4'>
                             <Label
                               htmlFor={`photo-caption-${photo.id}`}
-                              className='text-sm font-medium'
+                              className='text-sm font-medium text-gray-700'
                             >
                               Caption (optional)
                             </Label>
@@ -539,7 +562,7 @@ export default function ThemedSharePage({
                               onChange={(e) =>
                                 updateCaption(photo.id, e.target.value, 'photo')
                               }
-                              className='mt-1'
+                              className='mt-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white/90'
                             />
                           </CardContent>
                         </Card>
@@ -549,10 +572,12 @@ export default function ThemedSharePage({
                 </div>
               </TabsContent>
 
-              <TabsContent value='videos' className='space-y-4'>
+              <TabsContent value='videos' className='space-y-6'>
                 <div>
-                  <Label className='text-base font-medium'>Upload Videos</Label>
-                  <p className='text-sm text-muted-foreground mb-4'>
+                  <Label className='text-base font-semibold text-gray-800'>
+                    Upload Videos
+                  </Label>
+                  <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
                     Share video memories that bring {firstName}'s story to life
                   </p>
 
@@ -578,23 +603,26 @@ export default function ThemedSharePage({
                   <Button
                     onClick={() => videoInputRef.current?.click()}
                     variant='outline'
-                    className='w-full h-32 border-2 border-dashed border-amber-300 hover:border-amber-400 hover:bg-amber-50'
+                    className='w-full h-32 border-2 border-dashed border-orange-300 hover:border-orange-400 hover:bg-orange-50 transition-all duration-200 bg-white/90 backdrop-blur-sm shadow-sm'
                   >
                     <div className='text-center'>
-                      <Video className='h-8 w-8 text-amber-500 mx-auto mb-2' />
-                      <p className='text-sm font-medium'>
+                      <Video className='h-8 w-8 text-orange-500 mx-auto mb-2' />
+                      <p className='text-sm font-medium text-gray-700'>
                         Or click to upload additional videos
                       </p>
-                      <p className='text-xs text-muted-foreground'>
+                      <p className='text-xs text-gray-500'>
                         MP4, MOV, AVI up to 500MB each
                       </p>
                     </div>
                   </Button>
 
                   {videos.length > 0 && (
-                    <div className='grid grid-cols-1 gap-4 mt-4'>
+                    <div className='grid grid-cols-1 gap-6 mt-6'>
                       {videos.map((video) => (
-                        <Card key={video.id} className='overflow-hidden'>
+                        <Card
+                          key={video.id}
+                          className='overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100'
+                        >
                           <div className='relative'>
                             <video
                               src={video.preview}
@@ -604,7 +632,7 @@ export default function ThemedSharePage({
                             <Button
                               size='sm'
                               variant='destructive'
-                              className='absolute top-2 right-2'
+                              className='absolute top-2 right-2 shadow-lg'
                               onClick={() => removeFile(video.id, 'video')}
                             >
                               <Trash2 className='h-4 w-4' />
@@ -613,7 +641,7 @@ export default function ThemedSharePage({
                           <CardContent className='p-4'>
                             <Label
                               htmlFor={`video-caption-${video.id}`}
-                              className='text-sm font-medium'
+                              className='text-sm font-medium text-gray-700'
                             >
                               Caption (optional)
                             </Label>
@@ -624,7 +652,7 @@ export default function ThemedSharePage({
                               onChange={(e) =>
                                 updateCaption(video.id, e.target.value, 'video')
                               }
-                              className='mt-1'
+                              className='mt-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white/90'
                             />
                           </CardContent>
                         </Card>
@@ -634,30 +662,32 @@ export default function ThemedSharePage({
                 </div>
               </TabsContent>
 
-              <TabsContent value='audio' className='space-y-4'>
+              <TabsContent value='audio' className='space-y-6'>
                 <div>
-                  <Label className='text-base font-medium'>
+                  <Label className='text-base font-semibold text-gray-800'>
                     Record Audio Memory
                   </Label>
-                  <p className='text-sm text-muted-foreground mb-4'>
+                  <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
                     Record a voice message sharing your memories of {firstName}
                   </p>
 
-                  <Card className='p-6 text-center'>
+                  <Card className='p-6 text-center shadow-sm border border-gray-100 bg-white/90 backdrop-blur-sm'>
                     {!isRecording ? (
                       <div className='space-y-4'>
-                        <div className='mx-auto w-20 h-20 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 flex items-center justify-center'>
+                        <div className='mx-auto w-20 h-20 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 flex items-center justify-center shadow-lg'>
                           <Mic className='h-8 w-8 text-white' />
                         </div>
                         <div>
-                          <h3 className='font-medium mb-2'>Ready to record</h3>
-                          <p className='text-sm text-muted-foreground mb-4'>
+                          <h3 className='font-semibold mb-2 text-gray-800'>
+                            Ready to record
+                          </h3>
+                          <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
                             Click the button below to start recording your
                             memory
                           </p>
                           <Button
                             onClick={startRecording}
-                            className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                            className='bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-md'
                           >
                             <Mic className='h-4 w-4 mr-2' />
                             Start Recording
@@ -666,15 +696,21 @@ export default function ThemedSharePage({
                       </div>
                     ) : (
                       <div className='space-y-4'>
-                        <div className='mx-auto w-20 h-20 rounded-full bg-red-500 flex items-center justify-center animate-pulse'>
+                        <div className='mx-auto w-20 h-20 rounded-full bg-red-500 flex items-center justify-center animate-pulse shadow-lg'>
                           <MicOff className='h-8 w-8 text-white' />
                         </div>
                         <div>
-                          <h3 className='font-medium mb-2'>Recording...</h3>
-                          <p className='text-2xl font-mono text-red-500 mb-4'>
+                          <h3 className='font-semibold mb-2 text-gray-800'>
+                            Recording...
+                          </h3>
+                          <p className='text-2xl font-mono text-red-500 mb-4 font-semibold'>
                             {formatTime(recordingTime)}
                           </p>
-                          <Button onClick={stopRecording} variant='destructive'>
+                          <Button
+                            onClick={stopRecording}
+                            variant='destructive'
+                            className='shadow-md'
+                          >
                             <MicOff className='h-4 w-4 mr-2' />
                             Stop Recording
                           </Button>
@@ -684,18 +720,25 @@ export default function ThemedSharePage({
                   </Card>
 
                   {audioRecordings.length > 0 && (
-                    <div className='space-y-3 mt-4'>
-                      <h4 className='font-medium'>Your Recordings</h4>
+                    <div className='space-y-4 mt-6'>
+                      <h4 className='font-semibold text-gray-800'>
+                        Your Recordings
+                      </h4>
                       {audioRecordings.map((recording) => (
-                        <Card key={recording.id} className='p-4'>
+                        <Card
+                          key={recording.id}
+                          className='p-4 shadow-sm border border-gray-100 bg-white/90 backdrop-blur-sm'
+                        >
                           <div className='flex items-center justify-between'>
                             <div className='flex items-center gap-3'>
-                              <div className='w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center'>
-                                <Mic className='h-4 w-4 text-amber-600' />
+                              <div className='w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center'>
+                                <Mic className='h-4 w-4 text-orange-600' />
                               </div>
                               <div>
-                                <p className='font-medium'>Audio Memory</p>
-                                <p className='text-sm text-muted-foreground'>
+                                <p className='font-medium text-gray-800'>
+                                  Audio Memory
+                                </p>
+                                <p className='text-sm text-gray-600'>
                                   Duration: {formatTime(recording.duration)}
                                 </p>
                               </div>
@@ -709,6 +752,7 @@ export default function ThemedSharePage({
                               <Button
                                 size='sm'
                                 variant='destructive'
+                                className='shadow-sm'
                                 onClick={() =>
                                   removeAudioRecording(recording.id)
                                 }
@@ -729,10 +773,10 @@ export default function ThemedSharePage({
             {uploadStatus.type && (
               <div className='mt-6'>
                 <div
-                  className={`p-4 rounded-lg ${
+                  className={`p-4 rounded-lg shadow-sm ${
                     uploadStatus.type === 'success'
-                      ? 'bg-green-100 text-green-700 border border-green-200'
-                      : 'bg-red-100 text-red-700 border border-red-200'
+                      ? 'bg-green-50 text-green-700 border border-green-200'
+                      : 'bg-red-50 text-red-700 border border-red-200'
                   }`}
                 >
                   {uploadStatus.message}
@@ -741,9 +785,9 @@ export default function ThemedSharePage({
             )}
 
             {/* Submit Section */}
-            <div className='mt-8 pt-6 border-t'>
-              <div className='flex items-center justify-between'>
-                <div className='text-sm text-muted-foreground'>
+            <div className='mt-8 pt-6 border-t border-gray-200'>
+              <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
+                <div className='text-sm text-gray-600'>
                   {hasContent ? (
                     <span className='text-green-600 font-medium'>
                       ✓ Memory ready to share
@@ -753,11 +797,13 @@ export default function ThemedSharePage({
                   )}
                 </div>
                 <div className='flex gap-3'>
-                  <Button variant='outline'>Save Draft</Button>
+                  <Button variant='outline' className='shadow-sm'>
+                    Save Draft
+                  </Button>
                   <Button
                     onClick={handleSubmit}
                     disabled={!hasContent || isSubmitting}
-                    className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                    className='bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-md'
                   >
                     {isSubmitting ? (
                       <>
@@ -773,7 +819,7 @@ export default function ThemedSharePage({
             </div>
           </CardContent>
         </Card>
-      </main>
+      </div>
 
       {/* Background Decoration */}
       <div className='fixed inset-0 -z-10 overflow-hidden'>
