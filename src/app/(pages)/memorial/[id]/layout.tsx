@@ -1,4 +1,4 @@
-import MemorialNav from '@/app/components/navigation/memorial-nav';
+import MemorialNav from '@/components/navigation/memorial-nav';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import Image from 'next/image';
 import { formatDate } from '@/lib/utils/date-formatter';

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import MemorialPhotoUpload from '@/app/components/memorial-photo-upload/memorial-photo-upload';
+import MemorialPhotoUpload from '@/components/memorial-photo-upload/memorial-photo-upload';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 import Link from 'next/link';
 import {
