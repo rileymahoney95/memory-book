@@ -1,14 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import MediaUpload from '@/app/components/media-upload/media-upload';
+import MediaUpload from '@/components/media-upload/media-upload';
 import { MediaType } from '@/lib/s3/types';
 
 interface UploadPageClientProps {
   memorialId: string;
 }
 
-export default function UploadPageClient({ memorialId }: UploadPageClientProps) {
+export default function UploadPageClient({
+  memorialId,
+}: UploadPageClientProps) {
   const [status, setStatus] = useState<{
     type: 'success' | 'error' | null;
     message: string;
@@ -57,4 +59,4 @@ export default function UploadPageClient({ memorialId }: UploadPageClientProps) 
       )}
     </div>
   );
-} 
+}

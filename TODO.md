@@ -1,23 +1,21 @@
 # TODO
 
-1. Build out signup flow
+- Build out memorial dashboard
+  - Edit photos
+  - Add 
 
-2. Build out login flow
+Memorial creation
+  - only upload 2 photos cover and profile
+  - service date needs a done button
 
-3. Build out memorial creation flow
+Emailing
 
-4. Build out memorial dashboard
+flesh out public vs private
+  - secure invite link??
 
-5. Build out media upload flow
+- Improve media upload flow
+  - media management flow
 
-6. Build out media management flow
-
-7. Build out media player flow
-
-8. Build out media sharing flow
-
-9. Build out media search flow
-
-10. Build out media analytics flow
+- Rate limiting
 
 
