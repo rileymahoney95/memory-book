@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 interface SignInButtonsProps {
   providers: Record<string, ClientSafeProvider>;
+  callbackUrl?: string;
 }
 
 // Provider-specific configurations
@@ -51,14 +52,17 @@ const providerConfig = {
   },
 };
 
-export default function SignInButtons({ providers }: SignInButtonsProps) {
+export default function SignInButtons({
+  providers,
+  callbackUrl = '/',
+}: SignInButtonsProps) {
   const [isLoading, setIsLoading] = useState<string | null>(null);
 
   const handleSignIn = async (providerId: string) => {
     setIsLoading(providerId);
     try {
       await signIn(providerId, {
-        callbackUrl: '/',
+        callbackUrl,
       });
     } catch (error) {
       console.error('Login error:', error);
