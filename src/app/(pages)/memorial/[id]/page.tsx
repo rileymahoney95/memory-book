@@ -102,7 +102,7 @@ export default async function MemorialPage({
               <div className='flex justify-between items-center mb-4'>
                 <h2 className='text-xl font-semibold'>Recent Memories</h2>
                 <Link
-                  href={`/memorial/${memorial.memorialId}/media`}
+                  href={`/memorial/${memorial.memorialId}/memories`}
                   className='text-blue-600 hover:text-blue-800 text-sm'
                 >
                   View All

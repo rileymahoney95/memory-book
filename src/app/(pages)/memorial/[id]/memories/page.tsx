@@ -19,7 +19,7 @@ export default async function MediaGalleryPage({
 
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
-    const currentUrl = `/memorial/${memorialId}/media`;
+    const currentUrl = `/memorial/${memorialId}/memories`;
     redirect(createLoginRedirectUrl(currentUrl));
   }
 
@@ -36,7 +36,7 @@ export default async function MediaGalleryPage({
       <div className='flex justify-between items-center mb-8'>
         <h1 className='text-2xl font-bold'>Memory Wall</h1>
         <Link
-          href={`/memorial/${memorialId}/media/upload`}
+          href={`/memorial/${memorialId}/memories/share`}
           className='px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors'
         >
           Upload New
