@@ -77,7 +77,15 @@ export async function GET(
           'Last-Modified': s3Response.LastModified?.toUTCString() || '',
         },
       });
-    } catch (s3Error) {
+    } catch (s3Error: any) {
+      // Handle specific S3 errors
+      if (s3Error?.name === 'NoSuchKey' || s3Error?.Code === 'NoSuchKey') {
+        // Log as warning since this is a client-side error (missing file)
+        console.warn(`S3 file not found: ${s3Key}`);
+        return NextResponse.json({ error: 'File not found' }, { status: 404 });
+      }
+
+      // For other S3 errors, log as error and return 500
       logError(s3Error as Error, {
         endpoint: '/api/media/[...key]',
         s3Key: s3Key,

@@ -27,14 +27,21 @@ export async function GET(
     const limit = parseInt(searchParams.get('limit') || '10');
 
     let lastKey;
-    if (lastKeyParam) {
+    if (
+      lastKeyParam &&
+      lastKeyParam !== 'undefined' &&
+      lastKeyParam !== 'null'
+    ) {
       try {
         lastKey = JSON.parse(lastKeyParam);
       } catch (e) {
         logError(e as Error, {
           endpoint: '/api/media/list/[id]',
           memorialId,
+          lastKeyParam,
         });
+        // Set lastKey to undefined if parsing fails
+        lastKey = undefined;
       }
     }
 

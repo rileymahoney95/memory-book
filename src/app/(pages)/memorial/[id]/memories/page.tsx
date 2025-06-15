@@ -30,6 +30,7 @@ export default async function MediaGalleryPage({
   );
   const items = response.items;
   const hasMore = !!response.lastKey;
+  const initialLastKey = response.lastKey;
 
   return (
     <div className='max-w-7xl mx-auto p-6'>
@@ -52,6 +53,7 @@ export default async function MediaGalleryPage({
           initialItems={items}
           memorialId={memorialId}
           hasMore={hasMore}
+          initialLastKey={initialLastKey}
         />
       )}
     </div>
