@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import Link from 'next/link';
 import MediaGalleryClient from './media-gallery-client';
+import { createLoginRedirectUrl } from '@/lib/auth-utils';
 
 // Number of items to load initially
 const INITIAL_ITEMS_LIMIT = 12;
@@ -13,13 +14,15 @@ export default async function MediaGalleryPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    redirect('/api/auth/signin');
-  }
-
   const resolvedParams = await params;
   const memorialId = String(resolvedParams.id);
+
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    const currentUrl = `/memorial/${memorialId}/media`;
+    redirect(createLoginRedirectUrl(currentUrl));
+  }
+
   const dynamoClient = new DynamoMediaClient();
   const response = await dynamoClient.getMediaByMemorial(
     memorialId,

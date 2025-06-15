@@ -7,11 +7,19 @@ import { Heart, ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import SignInButtons from './sign-in-buttons';
 
-export default async function Login() {
+export default async function Login({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string }>;
+}) {
+  // Await searchParams
+  const resolvedSearchParams = await searchParams;
+  const callbackUrl = resolvedSearchParams.callbackUrl || '/';
+
   // Check if user is already signed in
   const session = await getServerSession(authOptions);
   if (session?.user) {
-    redirect('/');
+    redirect(callbackUrl);
   }
 
   const providers = await getProviders();
@@ -23,11 +31,11 @@ export default async function Login() {
         <div className='w-full max-w-md'>
           {/* Back to Home Link */}
           <Link
-            href='/'
+            href={callbackUrl !== '/' ? callbackUrl : '/'}
             className='inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-amber-600 transition-colors mb-8'
           >
             <ArrowLeft className='h-4 w-4' />
-            Back to home
+            {callbackUrl !== '/' ? 'Back to page' : 'Back to home'}
           </Link>
 
           {/* Login Card */}
@@ -43,7 +51,12 @@ export default async function Login() {
             </CardHeader>
             <CardContent className='space-y-6'>
               {/* NextAuth Providers */}
-              {providers && <SignInButtons providers={providers} />}
+              {providers && (
+                <SignInButtons
+                  providers={providers}
+                  callbackUrl={callbackUrl}
+                />
+              )}
 
               {/* Footer Links */}
               <div className='text-center space-y-4'>
