@@ -33,17 +33,6 @@ export default async function ShareMemoryPage({
 
   return (
     <>
-      {/* Page Header */}
-      <div className='mb-8'>
-        <h1 className='text-3xl font-bold text-gray-900 mb-2'>
-          Share a Memory
-        </h1>
-        <p className='text-lg text-muted-foreground'>
-          Share a special memory of {memorial.firstName} that will be treasured
-          forever
-        </p>
-      </div>
-
       <ThemedSharePage memorialId={id} firstName={memorial.firstName} />
     </>
   );

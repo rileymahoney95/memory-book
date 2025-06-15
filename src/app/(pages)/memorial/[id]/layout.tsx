@@ -43,8 +43,8 @@ export default async function MemorialLayout({
     : '';
 
   return (
-    <div className='min-h-screen bg-gray-100'>
-      <div className='max-w-5xl mx-auto bg-white shadow-sm'>
+    <div className='min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100'>
+      {/* <div className='max-w-6xl mx-auto bg-white shadow-sm'> */}
         {/* Hero Banner - Now uses cached URLs */}
         <div className='w-full h-80 bg-cover bg-center' style={heroStyle}></div>
 
@@ -89,10 +89,10 @@ export default async function MemorialLayout({
         </div>
 
         {/* Main Content */}
-        <div className='pt-6 pb-12 max-w-4xl mx-auto px-4 sm:px-6'>
+        <div className='pt-6 pb-12 max-w-7xl mx-auto px-4 sm:px-6'>
           {children}
         </div>
-      </div>
+      {/* </div> */}
     </div>
   );
 }

@@ -1,0 +1,944 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { MediaRecord } from '@/lib/dynamo/types/media.record';
+import { createPortal } from 'react-dom';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
+
+interface Memory {
+  id: string;
+  type: 'image' | 'video' | 'audio' | 'text';
+  content?: string;
+  caption?: string;
+  author: {
+    name: string;
+    avatar?: string;
+    relationship?: string;
+  };
+  date: string;
+  likes: number;
+  comments: number;
+  thumbnail?: string;
+  duration?: number;
+  s3Key: string;
+  processedKey?: string;
+  thumbnailKey?: string;
+  processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
+  originalFileName?: string;
+}
+
+interface ThemedMemoryWallProps {
+  initialItems: MediaRecord[];
+  memorialId: string;
+  hasMore: boolean;
+  initialLastKey?: any;
+}
+
+export default function ThemedMemoryWall({
+  initialItems,
+  memorialId,
+  hasMore: initialHasMore,
+  initialLastKey,
+}: ThemedMemoryWallProps) {
+  const router = useRouter();
+  const convertMediaRecordToMemory = (record: MediaRecord): Memory => {
+    const authorEmail = record.uploadedByEmail || '';
+    const authorName = authorEmail.includes('@')
+      ? authorEmail.split('@')[0].replace(/[._-]/g, ' ')
+      : authorEmail || 'Unknown';
+
+    return {
+      id: record.mediaId,
+      type: record.mediaType as 'image' | 'video' | 'audio' | 'text',
+      caption: record.caption,
+      author: {
+        name: authorName,
+        relationship: 'Family',
+      },
+      date: new Date(record.uploadedAt).toLocaleDateString('en-US', {
+        month: 'numeric',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+      likes: 0,
+      comments: 0,
+      s3Key: record.s3Key,
+      processedKey: record.processedKey,
+      thumbnailKey: record.thumbnailKey,
+      processingStatus: record.processingStatus,
+      originalFileName: record.originalFileName,
+      duration: record.duration,
+    };
+  };
+
+  const [memories, setMemories] = useState<Memory[]>(
+    initialItems.map(convertMediaRecordToMemory)
+  );
+  const [filteredMemories, setFilteredMemories] = useState<Memory[]>(memories);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loading, setLoading] = useState(false);
+  const [lastKey, setLastKey] = useState<any | undefined>(initialLastKey);
+
+  const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<
+    'All' | 'Photos' | 'Videos' | 'Stories' | 'Audio'
+  >('All');
+
+  const observer = useRef<IntersectionObserver | null>(null);
+  const lastItemRef = useRef<HTMLDivElement | null>(null);
+
+  const fetchMoreItems = async () => {
+    if (loading || !hasMore) return;
+
+    setLoading(true);
+    try {
+      let url = `/api/media/list/${memorialId}`;
+      if (lastKey !== undefined && lastKey !== null) {
+        url += `?lastKey=${encodeURIComponent(JSON.stringify(lastKey))}`;
+      }
+
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Failed to fetch more items');
+
+      const data = await response.json();
+      const newMemories = data.items.map(convertMediaRecordToMemory);
+
+      const existingIds = new Set(memories.map((memory) => memory.id));
+      const uniqueNewMemories = newMemories.filter(
+        (memory: Memory) => !existingIds.has(memory.id)
+      );
+
+      setMemories((prev) => [...prev, ...uniqueNewMemories]);
+      setLastKey(data.lastKey);
+      setHasMore(!!data.lastKey);
+    } catch (error) {
+      console.error('Error fetching more items:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (loading) return;
+
+    if (observer.current) observer.current.disconnect();
+
+    observer.current = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && hasMore) {
+        fetchMoreItems();
+      }
+    });
+
+    if (lastItemRef.current) {
+      observer.current.observe(lastItemRef.current);
+    }
+
+    return () => {
+      if (observer.current) {
+        observer.current.disconnect();
+      }
+    };
+  }, [loading, hasMore, lastItemRef.current]);
+
+  useEffect(() => {
+    let filtered = memories;
+
+    if (searchQuery) {
+      filtered = filtered.filter(
+        (memory) =>
+          memory.caption?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          memory.author.name
+            .toLowerCase()
+            .includes(searchQuery.toLowerCase()) ||
+          memory.originalFileName
+            ?.toLowerCase()
+            .includes(searchQuery.toLowerCase())
+      );
+    }
+
+    if (activeFilter !== 'All') {
+      const typeMap = {
+        Photos: 'image',
+        Videos: 'video',
+        Stories: 'text',
+        Audio: 'audio',
+      };
+      filtered = filtered.filter(
+        (memory) => memory.type === typeMap[activeFilter]
+      );
+    }
+
+    setFilteredMemories(filtered);
+  }, [memories, searchQuery, activeFilter]);
+
+  const handleMemoryClick = (memory: Memory) => {
+    setSelectedMemory(memory);
+    setIsModalOpen(true);
+    document.body.style.overflow = 'hidden';
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setSelectedMemory(null);
+    document.body.style.overflow = 'auto';
+  };
+
+  const navigateMemory = (direction: 'prev' | 'next') => {
+    if (!selectedMemory) return;
+
+    const currentIndex = filteredMemories.findIndex(
+      (memory) => memory.id === selectedMemory.id
+    );
+    if (currentIndex === -1) return;
+
+    let newIndex;
+    if (direction === 'next') {
+      newIndex = (currentIndex + 1) % filteredMemories.length;
+    } else {
+      newIndex =
+        (currentIndex - 1 + filteredMemories.length) % filteredMemories.length;
+    }
+
+    setSelectedMemory(filteredMemories[newIndex]);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isModalOpen) return;
+
+      if (e.key === 'Escape') {
+        closeModal();
+      } else if (e.key === 'ArrowRight') {
+        navigateMemory('next');
+      } else if (e.key === 'ArrowLeft') {
+        navigateMemory('prev');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isModalOpen, selectedMemory]);
+
+  const getMediaSource = (memory: Memory, useProcessed = true) => {
+    if (
+      memory.type === 'image' ||
+      (useProcessed && memory.processingStatus === 'completed')
+    ) {
+      return `/api/media/${
+        useProcessed && memory.processedKey ? memory.processedKey : memory.s3Key
+      }`;
+    }
+    return `/api/media/${memory.s3Key}`;
+  };
+
+  const getThumbnailSource = (memory: Memory) => {
+    if (memory.type === 'image') {
+      return getMediaSource(memory);
+    }
+
+    if (memory.thumbnailKey) {
+      return `/api/media/${memory.thumbnailKey}`;
+    }
+
+    return getVideoPlaceholderDataUrl();
+  };
+
+  const getPlaceholderDataUrl = () => {
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200">
+        <rect width="300" height="200" fill="#f8f9fa"/>
+        <g fill="#9ca3af">
+          <rect x="30" y="30" width="240" height="140" rx="8" fill="none" stroke="#d1d5db" stroke-width="2"/>
+          <circle cx="80" cy="80" r="12"/>
+          <path d="M40 150 L90 100 L140 150 L190 80 L260 140 L260 160 L40 160 Z"/>
+        </g>
+        <text x="150" y="185" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#6b7280">
+          Image not found
+        </text>
+      </svg>
+    `;
+    return `data:image/svg+xml;base64,${btoa(svg)}`;
+  };
+
+  const getVideoPlaceholderDataUrl = () => {
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200">
+        <rect width="300" height="200" fill="#1f2937"/>
+        <g fill="#9ca3af">
+          <circle cx="150" cy="100" r="30" fill="#374151"/>
+          <path d="M135 85 L165 100 L135 115 Z" fill="#9ca3af"/>
+        </g>
+      </svg>
+    `;
+    return `data:image/svg+xml;base64,${btoa(svg)}`;
+  };
+
+  const getMemoryTypeIcon = (type: string) => {
+    const iconClass = 'w-4 h-4 text-gray-600';
+    switch (type) {
+      case 'image':
+        return (
+          <svg
+            className={iconClass}
+            fill='none'
+            stroke='currentColor'
+            viewBox='0 0 24 24'
+          >
+            <path
+              strokeLinecap='round'
+              strokeLinejoin='round'
+              strokeWidth={2}
+              d='M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'
+            />
+          </svg>
+        );
+      case 'video':
+        return (
+          <svg
+            className={iconClass}
+            fill='none'
+            stroke='currentColor'
+            viewBox='0 0 24 24'
+          >
+            <path
+              strokeLinecap='round'
+              strokeLinejoin='round'
+              strokeWidth={2}
+              d='M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'
+            />
+          </svg>
+        );
+      case 'audio':
+        return (
+          <svg
+            className={iconClass}
+            fill='none'
+            stroke='currentColor'
+            viewBox='0 0 24 24'
+          >
+            <path
+              strokeLinecap='round'
+              strokeLinejoin='round'
+              strokeWidth={2}
+              d='M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z'
+            />
+          </svg>
+        );
+      default:
+        return (
+          <svg
+            className={iconClass}
+            fill='none'
+            stroke='currentColor'
+            viewBox='0 0 24 24'
+          >
+            <path
+              strokeLinecap='round'
+              strokeLinejoin='round'
+              strokeWidth={2}
+              d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
+            />
+          </svg>
+        );
+    }
+  };
+
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = Math.floor(seconds % 60);
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
+  const renderMemoryCard = (memory: Memory, index: number) => {
+    const isLastItem = index === filteredMemories.length - 1;
+
+    return (
+      <div
+        key={memory.id}
+        ref={isLastItem ? lastItemRef : null}
+        className='bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden cursor-pointer transform hover:scale-[1.02] border border-gray-100 group'
+        onClick={() => handleMemoryClick(memory)}
+      >
+        {/* Media Container with fixed aspect ratio */}
+        <div className='relative w-full h-48 bg-gradient-to-br from-gray-50 to-gray-100'>
+          {memory.type === 'image' || memory.type === 'video' ? (
+            <>
+              <img
+                src={getThumbnailSource(memory)}
+                alt={memory.caption || memory.originalFileName || 'Memory'}
+                className='w-full h-full object-cover'
+                onError={(e) => {
+                  const img = e.target as HTMLImageElement;
+                  img.src = getPlaceholderDataUrl();
+                  img.onerror = null;
+                }}
+              />
+
+              {memory.type === 'video' && (
+                <div className='absolute inset-0 flex items-center justify-center bg-black bg-opacity-20 group-hover:bg-opacity-30 transition-all duration-300'>
+                  <div className='bg-white bg-opacity-90 rounded-full p-3 shadow-lg group-hover:scale-110 transition-transform duration-300'>
+                    <svg
+                      className='h-6 w-6 text-gray-700'
+                      fill='none'
+                      viewBox='0 0 24 24'
+                      stroke='currentColor'
+                    >
+                      <path
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                        strokeWidth={2}
+                        d='M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z'
+                      />
+                    </svg>
+                  </div>
+                </div>
+              )}
+
+              {memory.duration && (
+                <div className='absolute bottom-2 right-2 bg-black bg-opacity-75 text-white text-xs px-2 py-1 rounded-md font-medium'>
+                  {formatDuration(memory.duration)}
+                </div>
+              )}
+            </>
+          ) : memory.type === 'audio' ? (
+            <div className='flex items-center justify-center h-full bg-gradient-to-br from-orange-50 to-orange-100'>
+              <div className='text-center'>
+                <div className='bg-orange-500 rounded-full p-4 mx-auto mb-3 shadow-lg'>
+                  <svg
+                    className='h-6 w-6 text-white'
+                    fill='none'
+                    viewBox='0 0 24 24'
+                    stroke='currentColor'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      strokeWidth={2}
+                      d='M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z'
+                    />
+                  </svg>
+                </div>
+                <p className='text-orange-600 font-semibold text-sm'>
+                  Audio Memory
+                </p>
+                {memory.duration && (
+                  <p className='text-orange-500 text-xs mt-1'>
+                    {formatDuration(memory.duration)}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className='flex items-center justify-center h-full bg-gradient-to-br from-blue-50 to-blue-100'>
+              <div className='text-center p-4'>
+                <div className='bg-blue-500 rounded-full p-4 mx-auto mb-3 shadow-lg'>
+                  <svg
+                    className='h-6 w-6 text-white'
+                    fill='none'
+                    stroke='currentColor'
+                    viewBox='0 0 24 24'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      strokeWidth={2}
+                      d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
+                    />
+                  </svg>
+                </div>
+                <p className='text-blue-600 font-semibold text-sm'>Story</p>
+              </div>
+            </div>
+          )}
+
+          {memory.processingStatus === 'processing' && (
+            <div className='absolute inset-0 flex items-center justify-center bg-black bg-opacity-60'>
+              <div className='text-center text-white'>
+                <svg
+                  className='animate-spin h-8 w-8 mx-auto mb-2'
+                  xmlns='http://www.w3.org/2000/svg'
+                  fill='none'
+                  viewBox='0 0 24 24'
+                >
+                  <circle
+                    className='opacity-25'
+                    cx='12'
+                    cy='12'
+                    r='10'
+                    stroke='currentColor'
+                    strokeWidth='4'
+                  ></circle>
+                  <path
+                    className='opacity-75'
+                    fill='currentColor'
+                    d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'
+                  ></path>
+                </svg>
+                <p className='text-sm font-medium'>Processing...</p>
+              </div>
+            </div>
+          )}
+
+          {/* Type Badge */}
+          <div className='absolute top-2 left-2'>
+            <div className='bg-white bg-opacity-95 backdrop-blur-sm rounded-full p-1.5 shadow-sm'>
+              {getMemoryTypeIcon(memory.type)}
+            </div>
+          </div>
+        </div>
+
+        {/* Card Content */}
+        <div className='p-4'>
+          {memory.caption && (
+            <p className='text-gray-800 font-medium mb-3 line-clamp-2 text-sm leading-relaxed'>
+              {memory.caption}
+            </p>
+          )}
+
+          <div className='flex items-center justify-between text-xs text-gray-500'>
+            <div className='flex items-center space-x-2'>
+              <div className='w-6 h-6 bg-gradient-to-br from-gray-400 to-gray-500 rounded-full flex items-center justify-center shadow-sm'>
+                <span className='text-xs font-bold text-white'>
+                  {memory.author.name.charAt(0).toUpperCase()}
+                </span>
+              </div>
+              <div className='flex flex-col'>
+                <p className='font-semibold text-gray-700 text-xs'>
+                  {memory.author.name}
+                </p>
+                <p className='text-gray-500 text-xs'>{memory.date}</p>
+              </div>
+            </div>
+
+            <div className='flex items-center space-x-3'>
+              <span className='flex items-center space-x-1 hover:text-red-500 transition-colors cursor-pointer'>
+                <svg
+                  className='w-3 h-3'
+                  fill='none'
+                  stroke='currentColor'
+                  viewBox='0 0 24 24'
+                >
+                  <path
+                    strokeLinecap='round'
+                    strokeLinejoin='round'
+                    strokeWidth={2}
+                    d='M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'
+                  />
+                </svg>
+                <span>{memory.likes}</span>
+              </span>
+              <span className='flex items-center space-x-1 hover:text-blue-500 transition-colors cursor-pointer'>
+                <svg
+                  className='w-3 h-3'
+                  fill='none'
+                  stroke='currentColor'
+                  viewBox='0 0 24 24'
+                >
+                  <path
+                    strokeLinecap='round'
+                    strokeLinejoin='round'
+                    strokeWidth={2}
+                    d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'
+                  />
+                </svg>
+                <span>{memory.comments}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className='min-h-screen'>
+      <div className='max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-8'>
+        {/* Header with Add Button, Search, and Filters */}
+        <div className='mb-8'>
+          {/* Top row: Add button and Search (desktop) / Stacked (mobile) */}
+          <div className='flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4'>
+            {/* Add Memory Button */}
+            <Button
+              size='lg'
+              className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 shrink-0'
+              onClick={() => {
+                router.push(`/memorial/${memorialId}/memories/share`);
+              }}
+            >
+              <svg
+                className='w-5 h-5 mr-2'
+                fill='none'
+                stroke='currentColor'
+                viewBox='0 0 24 24'
+              >
+                <path
+                  strokeLinecap='round'
+                  strokeLinejoin='round'
+                  strokeWidth={2}
+                  d='M12 6v6m0 0v6m0-6h6m-6 0H6'
+                />
+              </svg>
+              Add Memory
+            </Button>
+
+            {/* Filter Tabs */}
+            <div className='flex flex-wrap gap-2'>
+              {(['All', 'Photos', 'Videos', 'Stories', 'Audio'] as const).map(
+                (filter) => (
+                  <button
+                    key={filter}
+                    onClick={() => setActiveFilter(filter)}
+                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
+                      activeFilter === filter
+                        ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md transform scale-105'
+                        : 'bg-white/90 text-gray-600 hover:bg-orange-50 border border-gray-200 hover:border-orange-200 shadow-sm'
+                    }`}
+                  >
+                    {filter}
+                  </button>
+                )
+              )}
+            </div>
+
+            {/* Search Bar */}
+            {/* <div className='relative w-full lg:max-w-md'>
+              <div className='absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none'>
+                <svg
+                  className='h-5 w-5 text-gray-400'
+                  fill='none'
+                  stroke='currentColor'
+                  viewBox='0 0 24 24'
+                >
+                  <path
+                    strokeLinecap='round'
+                    strokeLinejoin='round'
+                    strokeWidth={2}
+                    d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'
+                  />
+                </svg>
+              </div>
+              <input
+                type='text'
+                placeholder='Search memories...'
+                className='block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white/90 backdrop-blur-sm shadow-sm text-sm'
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div> */}
+          </div>
+        </div>
+
+        {/* Memories Grid */}
+        {filteredMemories.length === 0 ? (
+          <div className='text-center py-16'>
+            <div className='max-w-md mx-auto'>
+              <div className='bg-gradient-to-br from-orange-100 to-amber-100 rounded-full p-8 w-32 h-32 mx-auto mb-6 shadow-lg'>
+                <svg
+                  className='w-16 h-16 text-orange-500 mx-auto'
+                  fill='none'
+                  stroke='currentColor'
+                  viewBox='0 0 24 24'
+                >
+                  <path
+                    strokeLinecap='round'
+                    strokeLinejoin='round'
+                    strokeWidth={2}
+                    d='M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'
+                  />
+                </svg>
+              </div>
+              <h3 className='text-xl font-semibold text-gray-800 mb-3'>
+                {searchQuery || activeFilter !== 'All'
+                  ? 'No memories found'
+                  : 'No memories yet'}
+              </h3>
+              <p className='text-gray-600 mb-8 leading-relaxed'>
+                {searchQuery || activeFilter !== 'All'
+                  ? "Try adjusting your search or filters to find what you're looking for"
+                  : 'Start building this memory wall by sharing photos, videos, and stories'}
+              </p>
+              {!searchQuery && activeFilter === 'All' && (
+                <Link
+                  href={`/memorial/${memorialId}/memories/share`}
+                  className='inline-flex items-center px-6 py-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-lg hover:from-orange-600 hover:to-amber-600 transition-all duration-200 shadow-md hover:shadow-lg space-x-2 font-medium'
+                >
+                  <svg
+                    className='w-5 h-5'
+                    fill='none'
+                    stroke='currentColor'
+                    viewBox='0 0 24 24'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      strokeWidth={2}
+                      d='M12 6v6m0 0v6m0-6h6m-6 0H6'
+                    />
+                  </svg>
+                  <span>Add First Memory</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6'>
+            {filteredMemories.map((memory, index) =>
+              renderMemoryCard(memory, index)
+            )}
+
+            {/* Loading Skeleton */}
+            {loading && (
+              <>
+                {[...Array(4)].map((_, i) => (
+                  <div
+                    key={`loading-${i}`}
+                    className='bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100'
+                  >
+                    <div className='w-full h-48 bg-gray-200 animate-pulse' />
+                    <div className='p-4'>
+                      <div className='h-4 bg-gray-200 rounded animate-pulse mb-3' />
+                      <div className='flex items-center justify-between'>
+                        <div className='flex items-center space-x-2'>
+                          <div className='w-6 h-6 bg-gray-200 rounded-full animate-pulse' />
+                          <div className='space-y-1'>
+                            <div className='h-3 w-16 bg-gray-200 rounded animate-pulse' />
+                            <div className='h-2 w-12 bg-gray-200 rounded animate-pulse' />
+                          </div>
+                        </div>
+                        <div className='flex space-x-3'>
+                          <div className='h-3 w-8 bg-gray-200 rounded animate-pulse' />
+                          <div className='h-3 w-8 bg-gray-200 rounded animate-pulse' />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Modal */}
+        {isModalOpen &&
+          selectedMemory &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className='fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80'
+              onClick={closeModal}
+            >
+              <div
+                className='relative max-w-7xl w-full max-h-screen p-4'
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Close button */}
+                <button
+                  className='absolute top-0 right-0 z-10 m-4 p-3 text-white bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-opacity'
+                  onClick={closeModal}
+                >
+                  <svg
+                    className='h-6 w-6'
+                    fill='none'
+                    viewBox='0 0 24 24'
+                    stroke='currentColor'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      strokeWidth={2}
+                      d='M6 18L18 6M6 6l12 12'
+                    />
+                  </svg>
+                </button>
+
+                {/* Navigation buttons */}
+                <button
+                  className='absolute left-0 top-1/2 transform -translate-y-1/2 p-3 text-white bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 m-4 transition-opacity'
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigateMemory('prev');
+                  }}
+                >
+                  <svg
+                    className='h-6 w-6'
+                    fill='none'
+                    viewBox='0 0 24 24'
+                    stroke='currentColor'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      strokeWidth={2}
+                      d='M15 19l-7-7 7-7'
+                    />
+                  </svg>
+                </button>
+
+                <button
+                  className='absolute right-0 top-1/2 transform -translate-y-1/2 p-3 text-white bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 m-4 transition-opacity'
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigateMemory('next');
+                  }}
+                >
+                  <svg
+                    className='h-6 w-6'
+                    fill='none'
+                    viewBox='0 0 24 24'
+                    stroke='currentColor'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      strokeWidth={2}
+                      d='M9 5l7 7-7 7'
+                    />
+                  </svg>
+                </button>
+
+                {/* Media content */}
+                <div className='h-full flex items-center justify-center'>
+                  {selectedMemory.type === 'image' ? (
+                    <div className='relative w-full max-h-[80vh]'>
+                      <img
+                        src={getMediaSource(selectedMemory, true)}
+                        alt={
+                          selectedMemory.caption ||
+                          selectedMemory.originalFileName ||
+                          'Memory image'
+                        }
+                        className='mx-auto max-h-[80vh] object-contain rounded-lg shadow-2xl'
+                        onError={(e) => {
+                          const img = e.target as HTMLImageElement;
+                          img.src = getPlaceholderDataUrl();
+                          img.onerror = null;
+                        }}
+                      />
+                    </div>
+                  ) : selectedMemory.type === 'video' ? (
+                    <div className='relative w-full max-h-[80vh]'>
+                      <video
+                        controls
+                        autoPlay
+                        className='mx-auto max-h-[80vh] max-w-full rounded-lg shadow-2xl'
+                        src={getMediaSource(selectedMemory, true)}
+                        poster={
+                          selectedMemory.thumbnailKey
+                            ? `/api/media/${selectedMemory.thumbnailKey}`
+                            : getVideoPlaceholderDataUrl()
+                        }
+                        onError={() => {
+                          console.warn(
+                            `Video not found: ${selectedMemory.s3Key}`
+                          );
+                        }}
+                      >
+                        Your browser does not support the video tag.
+                      </video>
+                    </div>
+                  ) : selectedMemory.type === 'audio' ? (
+                    <div className='bg-gradient-to-br from-orange-500 to-amber-500 rounded-2xl p-12 text-center text-white max-w-md mx-auto shadow-2xl'>
+                      <div className='bg-white bg-opacity-20 rounded-full p-8 mx-auto mb-6 w-24 h-24 flex items-center justify-center'>
+                        <svg
+                          className='h-12 w-12'
+                          fill='none'
+                          viewBox='0 0 24 24'
+                          stroke='currentColor'
+                        >
+                          <path
+                            strokeLinecap='round'
+                            strokeLinejoin='round'
+                            strokeWidth={2}
+                            d='M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z'
+                          />
+                        </svg>
+                      </div>
+                      <h3 className='text-2xl font-bold mb-2'>Audio Memory</h3>
+                      {selectedMemory.duration && (
+                        <p className='text-white text-opacity-90 mb-6'>
+                          Duration: {formatDuration(selectedMemory.duration)}
+                        </p>
+                      )}
+                      <audio
+                        controls
+                        className='w-full'
+                        src={getMediaSource(selectedMemory, true)}
+                      >
+                        Your browser does not support the audio element.
+                      </audio>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Caption/details */}
+                {selectedMemory && (
+                  <div className='bg-black bg-opacity-70 text-white p-6 mt-2 rounded-lg backdrop-blur-sm'>
+                    {selectedMemory.caption ? (
+                      <p className='text-lg mb-2 leading-relaxed'>
+                        {selectedMemory.caption}
+                      </p>
+                    ) : (
+                      <p className='text-gray-300 mb-2'>
+                        {selectedMemory.originalFileName || 'No caption'}
+                      </p>
+                    )}
+                    <div className='flex items-center justify-between text-sm border-t border-white border-opacity-20 pt-3'>
+                      <div className='flex items-center space-x-3'>
+                        <span className='font-medium'>
+                          By {selectedMemory.author.name}
+                        </span>
+                        <span>•</span>
+                        <span>{selectedMemory.date}</span>
+                      </div>
+                      <div className='flex items-center space-x-4'>
+                        <span className='flex items-center space-x-1'>
+                          <svg
+                            className='w-4 h-4'
+                            fill='none'
+                            stroke='currentColor'
+                            viewBox='0 0 24 24'
+                          >
+                            <path
+                              strokeLinecap='round'
+                              strokeLinejoin='round'
+                              strokeWidth={2}
+                              d='M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'
+                            />
+                          </svg>
+                          <span>{selectedMemory.likes}</span>
+                        </span>
+                        <span className='flex items-center space-x-1'>
+                          <svg
+                            className='w-4 h-4'
+                            fill='none'
+                            stroke='currentColor'
+                            viewBox='0 0 24 24'
+                          >
+                            <path
+                              strokeLinecap='round'
+                              strokeLinejoin='round'
+                              strokeWidth={2}
+                              d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'
+                            />
+                          </svg>
+                          <span>{selectedMemory.comments}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>,
+            document.body
+          )}
+      </div>
+    </div>
+  );
+}
