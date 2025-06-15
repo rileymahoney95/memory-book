@@ -25,12 +25,6 @@ export default function SignUpForm() {
         />
         Continue with Google
       </button>
-
-      <div className='mt-6'>
-        <p className='text-xs text-center text-gray-600'>
-          By signing up, you agree to our Terms of Service and Privacy Policy
-        </p>
-      </div>
     </div>
   );
 }

@@ -11,7 +11,7 @@ export default async function PaymentPage({
   const session = await getServerSession(authOptions);
 
   if (!session?.user) {
-    redirect('/signup');
+    redirect('/auth/signup');
   }
 
   const resolvedSearchParams = await searchParams;

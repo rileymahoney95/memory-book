@@ -16,6 +16,7 @@ import ScrollIndicator from '@/components/ui/scroll-indicator';
 import TestimonialCard from '@/components/landing/testimonial-card';
 import FeatureCard from '@/components/landing/feature-card';
 import PricingCard from '@/components/landing/pricing-card';
+import CTAButton from '@/components/buttons/cta-button';
 
 export default function Home() {
   return (
@@ -38,12 +39,7 @@ export default function Home() {
                   family and friends.
                 </p>
                 <div className='flex flex-col sm:flex-row gap-4'>
-                  <Button
-                    size='lg'
-                    className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
-                  >
-                    Create a Memorial
-                  </Button>
+                  <CTAButton buttonText='Create a Memorial' />
                   <Button
                     size='lg'
                     variant='outline'
@@ -177,9 +173,7 @@ export default function Home() {
               </Card>
             </div>
             <div className='mt-12 text-center'>
-              <Button className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'>
-                Start Your Memorial
-              </Button>
+              <CTAButton buttonText='Start Your Memorial' />
             </div>
           </div>
         </section>
@@ -284,13 +278,11 @@ export default function Home() {
                 Create a beautiful memorial that honors your loved one and
                 brings family and friends together.
               </p>
-              <Button
+              <CTAButton
+                buttonText='Create Your Memorial'
                 size='lg'
-                variant='secondary'
                 className='bg-white text-amber-600 hover:bg-amber-50'
-              >
-                Create Your Memorial <ChevronRight className='ml-2 h-4 w-4' />
-              </Button>
+              />
             </div>
           </div>
         </section>

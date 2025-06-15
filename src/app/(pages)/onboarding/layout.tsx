@@ -10,7 +10,7 @@ export default async function OnboardingLayout({
   const session = await getServerSession(authOptions);
 
   if (!session?.user) {
-    redirect('/signup');
+    redirect('/auth/signup');
   }
 
   return <div className='min-h-screen bg-gray-50'>{children}</div>;

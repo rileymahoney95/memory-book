@@ -11,6 +11,8 @@
 - **Payment Processing**: Stripe for subscription management
 - **Deployment**: Vercel (assumed) with serverless functions
 - **Additional Services**: AWS Lambda layers for extended functionality
+- **UI Components**: shadcn/ui component library for consistent, professional interface ✅ **NEW**
+- **Design System**: Amber/orange gradient theme with Lucide icons ✅ **NEW**
 
 ### System Components
 
@@ -18,10 +20,11 @@
 ┌─────────────────────────────────────────────────────────────┐
 │                      Frontend (Next.js)                     │
 ├─────────────────────────────────────────────────────────────┤
-│  Pages    │  Components  │  API Routes  │  Client Utils    │
-│  - Auth   │  - Memorial  │  - Media     │  - S3 Client     │
-│  - Dash   │  - Upload    │  - Auth      │  - DynamoDB      │
-│  - Mem    │  - Gallery   │  - Payment   │  - Validation    │
+│  Pages       │  Components     │  API Routes  │  Client Utils │
+│  - Auth      │  - Memorial     │  - Media     │  - S3 Client  │
+│  - Dashboard │  - Upload       │  - Auth      │  - DynamoDB   │
+│  - Memorial  │  - Gallery      │  - Payment   │  - Validation │
+│  - Search ✅ │  - UI (shadcn)✅│  - Memorial  │  - Theme✅    │
 └─────────────────────────────────────────────────────────────┘
                               │
                               ▼
@@ -72,6 +75,277 @@
 - **Repository Pattern**: Abstract data access through service classes
 - **Single Responsibility**: Each service handles one data type (User, Memorial, Media)
 - **Error Handling**: Consistent error responses across all API routes
+
+## UI Design System Patterns ⭐ **NEW - ESTABLISHED**
+
+### 1. Amber/Orange Theme Architecture
+
+#### **Color Palette**
+
+```typescript
+// Gradient backgrounds for page layouts
+'bg-gradient-to-b from-amber-50 to-white';
+
+// Primary button gradients
+'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700';
+
+// Accent colors
+'text-amber-500'; // Icons and highlights
+'text-amber-600'; // Interactive elements
+'bg-amber-100'; // Light backgrounds
+'ring-amber-500'; // Focus states
+
+// Card gradients
+'bg-gradient-to-br from-amber-100 to-orange-100'; // Placeholder backgrounds
+'hover:border-amber-200'; // Hover states
+```
+
+#### **Typography Scale**
+
+```typescript
+// Page titles
+'text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl';
+
+// Section headers
+'text-xl font-semibold';
+
+// Card titles
+'font-semibold text-gray-900 group-hover:text-amber-600';
+
+// Body text
+'text-lg text-muted-foreground';
+'text-sm text-muted-foreground';
+```
+
+### 2. shadcn Component Integration Pattern
+
+#### **Form Components**
+
+```typescript
+// Standard form pattern
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+// Implementation pattern
+<Card className='border-none shadow-lg bg-white'>
+  <CardHeader className='pb-4'>
+    <CardTitle className='flex items-center gap-2'>
+      <Icon className='h-5 w-5 text-amber-500' />
+      Section Title
+    </CardTitle>
+  </CardHeader>
+  <CardContent>
+    <form className='space-y-6'>
+      <div className='space-y-2'>
+        <Label htmlFor='field'>Field Label</Label>
+        <Input
+          id='field'
+          className='focus-visible:ring-amber-500'
+          placeholder='Placeholder text'
+        />
+      </div>
+      <Button
+        size='lg'
+        className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+      >
+        <Icon className='mr-2 h-4 w-4' />
+        Action Text
+      </Button>
+    </form>
+  </CardContent>
+</Card>;
+```
+
+#### **Loading States Pattern**
+
+```typescript
+// Themed loading indicators
+import { Loader2 } from 'lucide-react';
+
+// Loading spinner
+<Loader2 className='h-8 w-8 animate-spin text-amber-500' />
+
+// Loading button state
+<Button disabled={isLoading}>
+  {isLoading ? (
+    <>
+      <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+      Loading...
+    </>
+  ) : (
+    <>
+      <Icon className='mr-2 h-4 w-4' />
+      Action Text
+    </>
+  )}
+</Button>
+```
+
+### 3. Card Design Pattern
+
+#### **Memorial Card Layout**
+
+```typescript
+// Professional memorial card with theming
+<Link href={`/memorial/${memorialId}`} className='block group'>
+  <Card className='border border-gray-200 transition-all hover:shadow-md hover:border-amber-200 group-hover:scale-[1.02]'>
+    <CardContent className='p-0'>
+      <div className='aspect-[3/2] relative bg-gradient-to-br from-amber-100 to-orange-100 rounded-t-lg overflow-hidden'>
+        {hasImage ? (
+          <>
+            <Image
+              src={imageUrl}
+              alt={altText}
+              fill
+              className='object-cover transition-transform group-hover:scale-105'
+              sizes='(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'
+            />
+            <div className='absolute inset-0 bg-gradient-to-t from-black/20 to-transparent' />
+          </>
+        ) : (
+          <div className='w-full h-full flex items-center justify-center'>
+            <Heart className='h-8 w-8 text-amber-400' />
+          </div>
+        )}
+      </div>
+      <div className='p-4'>
+        <h3 className='font-semibold text-gray-900 group-hover:text-amber-600 transition-colors'>
+          {title}
+        </h3>
+        <p className='text-sm text-muted-foreground mt-1'>{subtitle}</p>
+      </div>
+    </CardContent>
+  </Card>
+</Link>
+```
+
+### 4. Empty State Pattern
+
+#### **Professional Empty State Design**
+
+```typescript
+// Icon-based empty state with helpful messaging
+<div className='text-center py-12'>
+  <div className='mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100'>
+    <SearchIcon className='h-6 w-6 text-amber-600' />
+  </div>
+  <h3 className='mt-4 text-lg font-medium text-gray-900'>No results found</h3>
+  <p className='mt-2 text-muted-foreground'>
+    Primary message explaining the situation
+  </p>
+  <p className='text-sm text-muted-foreground mt-1'>
+    Helpful suggestion for next steps
+  </p>
+</div>
+```
+
+### 5. Responsive Grid Pattern
+
+#### **Memorial Grid Layout**
+
+```typescript
+// Responsive grid for memorial cards
+<div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
+  {items.map((item) => (
+    <MemorialCard key={item.id} {...item} />
+  ))}
+</div>
+```
+
+### 6. Page Layout Pattern
+
+#### **Consistent Page Structure**
+
+```typescript
+// Standard page layout with gradient background
+<div className='min-h-screen bg-gradient-to-b from-amber-50 to-white'>
+  <div className='max-w-5xl mx-auto py-12 px-4 sm:px-6 lg:px-8'>
+    <div className='text-center mb-12'>
+      <h1 className='text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl mb-6'>
+        Page Title
+      </h1>
+      <p className='text-lg text-muted-foreground max-w-2xl mx-auto'>
+        Page description with respectful, clear messaging
+      </p>
+    </div>
+
+    {/* Page content */}
+  </div>
+</div>
+```
+
+### 7. Icon Integration Pattern
+
+#### **Lucide Icons with Theme**
+
+```typescript
+import { Search, Loader2, Heart, ChevronRight } from 'lucide-react';
+
+// Icon usage in headers
+<CardTitle className='flex items-center gap-2'>
+  <Search className='h-5 w-5 text-amber-500' />
+  Section Title
+</CardTitle>
+
+// Icon usage in buttons
+<Button>
+  <Search className='mr-2 h-4 w-4' />
+  Search Action
+</Button>
+
+// Icon usage for states
+<Heart className='h-8 w-8 text-amber-400' />  // Placeholder
+<Loader2 className='h-8 w-8 animate-spin text-amber-500' />  // Loading
+```
+
+### 8. Error Handling Pattern
+
+#### **Themed Error States**
+
+```typescript
+// Error message with themed styling
+{
+  error && (
+    <div className='p-4 rounded-md bg-red-50 border border-red-200'>
+      <p className='text-sm text-red-600'>{error}</p>
+    </div>
+  );
+}
+```
+
+### 9. Mobile-First Responsive Pattern
+
+#### **Touch-Optimized Interactions**
+
+```typescript
+// Mobile-first responsive design
+'w-full md:w-auto'; // Full width on mobile, auto on desktop
+'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3'; // Responsive grid
+'px-4 sm:px-6 lg:px-8'; // Responsive padding
+'text-4xl sm:text-5xl'; // Responsive typography
+'gap-4 md:gap-6'; // Responsive spacing
+
+// Touch-friendly interactions
+'transition-all hover:shadow-md hover:border-amber-200 group-hover:scale-[1.02]';
+'focus-visible:ring-amber-500'; // Keyboard focus
+'disabled:opacity-50'; // Disabled states
+```
+
+### 10. Animation and Transition Pattern
+
+#### **Smooth, Respectful Interactions**
+
+```typescript
+// Subtle, professional transitions
+'transition-colors'; // Color transitions
+'transition-transform'; // Transform transitions
+'transition-all'; // Multiple property transitions
+'group-hover:scale-105'; // Gentle scaling
+'group-hover:text-amber-600'; // Color changes on hover
+'animate-spin'; // Loading animations
+```
 
 ### 4. Authentication Pattern ⭐ **UPDATED**
 
@@ -342,7 +616,7 @@ const validateMemorialInput = (input: unknown) => {
 }
 ```
 
-## Logging System Architecture ⭐ **NEW - PRODUCTION READY**
+## Logging System Architecture ⭐ **PRODUCTION READY**
 
 ### 1. Centralized Pino Configuration
 

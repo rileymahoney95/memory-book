@@ -4,8 +4,13 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDate } from '@/lib/utils/date-formatter';
-import { ClipLoader, PulseLoader } from 'react-spinners';
 import { sanitizeInput } from '@/lib/validation/memorial-schemas';
+import { Search, Loader2, Heart } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 type Memorial = {
   memorialId: string;
@@ -116,148 +121,168 @@ export default function MemorialSearch() {
   if (!mounted) {
     return (
       <div className='min-h-[200px] flex flex-col items-center justify-center'>
-        <ClipLoader
-          color={'#3B82F6'} // Blue color matching your theme
-          loading={true}
-          size={50}
-          aria-label='Loading Spinner'
-        />
-        <p className='mt-4 text-gray-500'>Preparing search...</p>
+        <Loader2 className='h-8 w-8 animate-spin text-amber-500' />
+        <p className='mt-4 text-muted-foreground'>Preparing search...</p>
       </div>
     );
   }
 
   return (
-    <div>
-      <div className='bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-8'>
-        <form onSubmit={handleSearch} className='space-y-4'>
-          <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-            <div>
-              <label
-                htmlFor='firstName'
-                className='block text-sm font-medium text-gray-700 mb-1'
-              >
-                First Name
-              </label>
-              <input
-                type='text'
-                id='firstName'
-                value={firstName}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  // Basic client-side sanitization as user types
-                  const sanitized = value.replace(/[<>]/g, '').substring(0, 50);
-                  setFirstName(sanitized);
-                }}
-                className='w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500'
-                placeholder='Enter first name'
-                maxLength={50}
-              />
+    <div className='space-y-8'>
+      <Card className='border-none shadow-lg bg-white'>
+        <CardHeader className='pb-4'>
+          <CardTitle className='flex items-center gap-2'>
+            <Search className='h-5 w-5 text-amber-500' />
+            Search Memorials
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSearch} className='space-y-6'>
+            <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+              <div className='space-y-2'>
+                <Label htmlFor='firstName'>First Name</Label>
+                <Input
+                  id='firstName'
+                  type='text'
+                  value={firstName}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    // Basic client-side sanitization as user types
+                    const sanitized = value
+                      .replace(/[<>]/g, '')
+                      .substring(0, 50);
+                    setFirstName(sanitized);
+                  }}
+                  placeholder='Enter first name'
+                  maxLength={50}
+                  className='focus-visible:ring-amber-500'
+                />
+              </div>
+              <div className='space-y-2'>
+                <Label htmlFor='lastName'>Last Name</Label>
+                <Input
+                  id='lastName'
+                  type='text'
+                  value={lastName}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    // Basic client-side sanitization as user types
+                    const sanitized = value
+                      .replace(/[<>]/g, '')
+                      .substring(0, 50);
+                    setLastName(sanitized);
+                  }}
+                  placeholder='Enter last name'
+                  maxLength={50}
+                  className='focus-visible:ring-amber-500'
+                />
+              </div>
             </div>
-            <div>
-              <label
-                htmlFor='lastName'
-                className='block text-sm font-medium text-gray-700 mb-1'
-              >
-                Last Name
-              </label>
-              <input
-                type='text'
-                id='lastName'
-                value={lastName}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  // Basic client-side sanitization as user types
-                  const sanitized = value.replace(/[<>]/g, '').substring(0, 50);
-                  setLastName(sanitized);
-                }}
-                className='w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500'
-                placeholder='Enter last name'
-                maxLength={50}
-              />
-            </div>
-          </div>
 
-          {error && <div className='text-red-600 text-sm'>{error}</div>}
+            {error && (
+              <div className='p-4 rounded-md bg-red-50 border border-red-200'>
+                <p className='text-sm text-red-600'>{error}</p>
+              </div>
+            )}
 
-          <div>
-            <button
+            <Button
               type='submit'
               disabled={isSearching}
-              className='w-full md:w-auto px-6 py-3 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50'
+              size='lg'
+              className='w-full md:w-auto bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
             >
               {isSearching ? (
-                <span className='flex items-center'>
-                  <PulseLoader color={'#ffffff'} loading={true} size={8} />
-                  <span className='ml-2'>Searching...</span>
-                </span>
+                <>
+                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                  Searching...
+                </>
               ) : (
-                'Search Memorials'
+                <>
+                  <Search className='mr-2 h-4 w-4' />
+                  Search Memorials
+                </>
               )}
-            </button>
-          </div>
-        </form>
-      </div>
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       {searched && (
-        <div className='bg-white p-6 rounded-lg shadow-sm border border-gray-200'>
-          <h2 className='text-xl font-semibold mb-4'>Search Results</h2>
-
-          {results.length === 0 ? (
-            <div className='text-center py-8'>
-              <p className='text-gray-500'>
-                No memorials found matching your search criteria.
-              </p>
-              <p className='text-sm text-gray-400 mt-2'>
-                Try using different search terms or check the spelling.
-              </p>
-            </div>
-          ) : (
-            <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
-              {results.map((memorial) => (
-                <Link
-                  key={memorial.memorialId}
-                  href={`/memorial/${memorial.memorialId}`}
-                  className='block group'
-                >
-                  <div className='bg-gray-50 border border-gray-200 rounded-lg overflow-hidden transition-shadow hover:shadow-md'>
-                    <div className='aspect-[3/2] relative bg-gray-200'>
-                      {memorial.memorialPhotoKey ? (
-                        <Image
-                          src={`/api/media/${memorial.memorialPhotoKey}`}
-                          alt={`${memorial.firstName} ${memorial.lastName}`}
-                          fill
-                          className='object-cover'
-                          sizes='(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'
-                        />
-                      ) : (
-                        <div className='w-full h-full flex items-center justify-center'>
-                          <span className='text-gray-400'>No Photo</span>
+        <Card className='border-none shadow-lg bg-white'>
+          <CardHeader>
+            <CardTitle className='flex items-center gap-2'>
+              <Heart className='h-5 w-5 text-amber-500' />
+              Search Results
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {results.length === 0 ? (
+              <div className='text-center py-12'>
+                <div className='mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100'>
+                  <Search className='h-6 w-6 text-amber-600' />
+                </div>
+                <h3 className='mt-4 text-lg font-medium text-gray-900'>
+                  No memorials found
+                </h3>
+                <p className='mt-2 text-muted-foreground'>
+                  No memorials found matching your search criteria.
+                </p>
+                <p className='text-sm text-muted-foreground mt-1'>
+                  Try using different search terms or check the spelling.
+                </p>
+              </div>
+            ) : (
+              <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
+                {results.map((memorial) => (
+                  <Link
+                    key={memorial.memorialId}
+                    href={`/memorial/${memorial.memorialId}`}
+                    className='block group'
+                  >
+                    <Card className='border border-gray-200 transition-all hover:shadow-md hover:border-amber-200 group-hover:scale-[1.02]'>
+                      <CardContent className='p-0'>
+                        <div className='aspect-[3/2] relative bg-gradient-to-br from-amber-100 to-orange-100 rounded-t-lg overflow-hidden'>
+                          {memorial.memorialPhotoKey ? (
+                            <>
+                              <Image
+                                src={`/api/media/${memorial.memorialPhotoKey}`}
+                                alt={`${memorial.firstName} ${memorial.lastName}`}
+                                fill
+                                className='object-cover transition-transform group-hover:scale-105'
+                                sizes='(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'
+                              />
+                              <div className='absolute inset-0 bg-gradient-to-t from-black/20 to-transparent' />
+                            </>
+                          ) : (
+                            <div className='w-full h-full flex items-center justify-center'>
+                              <Heart className='h-8 w-8 text-amber-400' />
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    <div className='p-4'>
-                      <h3 className='font-medium text-gray-900 group-hover:text-blue-600 transition-colors'>
-                        {memorial.firstName} {memorial.lastName}
-                      </h3>
-                      {(memorial.dateOfBirth || memorial.dateOfDeath) && (
-                        <p className='text-sm text-gray-500 mt-1'>
-                          {memorial.dateOfBirth &&
-                            formatDate(memorial.dateOfBirth)}
-                          {memorial.dateOfBirth &&
-                            memorial.dateOfDeath &&
-                            ' - '}
-                          {memorial.dateOfDeath &&
-                            formatDate(memorial.dateOfDeath)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+                        <div className='p-4'>
+                          <h3 className='font-semibold text-gray-900 group-hover:text-amber-600 transition-colors'>
+                            {memorial.firstName} {memorial.lastName}
+                          </h3>
+                          {(memorial.dateOfBirth || memorial.dateOfDeath) && (
+                            <p className='text-sm text-muted-foreground mt-1'>
+                              {memorial.dateOfBirth &&
+                                formatDate(memorial.dateOfBirth)}
+                              {memorial.dateOfBirth &&
+                                memorial.dateOfDeath &&
+                                ' - '}
+                              {memorial.dateOfDeath &&
+                                formatDate(memorial.dateOfDeath)}
+                            </p>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );

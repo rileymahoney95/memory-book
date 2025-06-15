@@ -15,7 +15,7 @@ export default function AuthButtons({ session }: AuthButtonsProps) {
   const activeSession = clientSession || session;
 
   const handleSignIn = () => {
-    router.push('/auth/sign-in');
+    router.push('/auth/login');
   };
 
   if (activeSession && activeSession.user) {

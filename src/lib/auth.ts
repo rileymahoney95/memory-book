@@ -336,7 +336,7 @@ export const authOptions: NextAuthOptions = {
   },
 
   pages: {
-    signIn: '/auth/sign-in',
+    signIn: '/auth/login',
     error: '/auth/error',
   },
 

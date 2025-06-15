@@ -61,7 +61,7 @@ export default function SignInButtons({ providers }: SignInButtonsProps) {
         callbackUrl: '/',
       });
     } catch (error) {
-      console.error('Sign-in error:', error);
+      console.error('Login error:', error);
       setIsLoading(null);
     }
   };
