@@ -6,6 +6,23 @@ import MemorialPhotoUpload from '@/components/memorial-photo-upload/memorial-pho
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 import Link from 'next/link';
 import {
+  Camera,
+  User,
+  Calendar as CalendarIcon,
+  MapPin,
+  FileText,
+  ChevronRight,
+  ChevronLeft,
+  Check,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import {
   MemorialStatus,
   MemorialVisibility,
 } from '@/app/constants/memorial.constants';
@@ -29,17 +46,43 @@ export default function CreateMemorialForm({
 
   const [memorialId, setMemorialId] = useState<string | null>(null);
   const [mainPhotoUrl, setMainPhotoUrl] = useState<string | null>(null);
-  const [coverPhotoUrls, setCoverPhotoUrls] = useState<string[]>([]);
+  const [coverPhotoUrl, setCoverPhotoUrl] = useState<string | null>(null);
   const [memorialDetails, setMemorialDetails] =
     useState<Partial<MemorialRecord> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploadsInProgress, setUploadsInProgress] = useState(0);
 
+  // Date states
+  const [birthDate, setBirthDate] = useState<Date | undefined>();
+  const [deathDate, setDeathDate] = useState<Date | undefined>();
+  const [serviceDateTime, setServiceDateTime] = useState<Date | undefined>();
+  const [serviceTime, setServiceTime] = useState<string>('');
+
+  // Calendar visibility states
+  const [showBirthCalendar, setShowBirthCalendar] = useState(false);
+  const [showDeathCalendar, setShowDeathCalendar] = useState(false);
+  const [showServiceCalendar, setShowServiceCalendar] = useState(false);
+
   const [serviceCaption, setServiceCaption] = useState('');
-  const [serviceDate, setServiceDate] = useState('');
   const [locationName, setLocationName] = useState('');
   const [locationAddress, setLocationAddress] = useState('');
   const [obituary, setObituary] = useState('');
+
+  const steps = [
+    {
+      number: 1,
+      title: 'Basic Information',
+      icon: User,
+      completed: currentStep > 1,
+    },
+    { number: 2, title: 'Photos', icon: Camera, completed: currentStep > 2 },
+    {
+      number: 3,
+      title: 'Service Details',
+      icon: CalendarIcon,
+      completed: currentStep > 3,
+    },
+  ];
 
   // Generate default service caption when we have memorial details
   useEffect(() => {
@@ -50,6 +93,17 @@ export default function CreateMemorialForm({
     }
   }, [memorialDetails]);
 
+  // Helper function to combine service date and time
+  const getServiceDateTime = (): Date | undefined => {
+    if (!serviceDateTime) return undefined;
+    if (!serviceTime) return serviceDateTime;
+
+    const [hours, minutes] = serviceTime.split(':').map(Number);
+    const combinedDateTime = new Date(serviceDateTime);
+    combinedDateTime.setHours(hours, minutes, 0, 0);
+    return combinedDateTime;
+  };
+
   const handleFirstStepSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -57,13 +111,20 @@ export default function CreateMemorialForm({
 
     const formData = new FormData(e.currentTarget);
 
+    // Validate that we have the required dates
+    if (!birthDate || !deathDate) {
+      setError('Please select both birth date and date of passing.');
+      setIsSubmitting(false);
+      return;
+    }
+
     // Client-side validation and sanitization
     const rawData = {
       firstName: formData.get('firstName') as string,
       middleName: (formData.get('middleName') as string) || undefined,
       lastName: formData.get('lastName') as string,
-      dateOfBirth: formData.get('birthDate') as string,
-      dateOfDeath: formData.get('deathDate') as string,
+      dateOfBirth: format(birthDate, 'yyyy-MM-dd'),
+      dateOfDeath: format(deathDate, 'yyyy-MM-dd'),
       shortBio: (formData.get('shortBio') as string) || undefined,
       ownerUserId: userId,
       visibility: isPublic
@@ -123,13 +184,13 @@ export default function CreateMemorialForm({
 
     try {
       // Update the memorial with photo URLs if we have any
-      if (mainPhotoUrl || coverPhotoUrls.some((url) => url)) {
+      if (mainPhotoUrl || coverPhotoUrl) {
         const response = await fetch(`/api/memorial/${memorialId}/update`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             memorialPhoto: mainPhotoUrl,
-            coverPhotos: coverPhotoUrls,
+            coverPhotos: coverPhotoUrl ? [coverPhotoUrl] : [],
           }),
         });
 
@@ -155,11 +216,14 @@ export default function CreateMemorialForm({
 
     try {
       // Client-side validation and sanitization
+      const combinedServiceDateTime = getServiceDateTime();
       const updateData = {
         serviceCaption: serviceCaption
           ? sanitizeInput.string(serviceCaption)
           : undefined,
-        serviceDate: serviceDate || undefined,
+        serviceDate: combinedServiceDateTime
+          ? combinedServiceDateTime.toISOString()
+          : undefined,
         location:
           locationName && locationAddress
             ? sanitizeInput.string(`${locationName}, ${locationAddress}`)
@@ -207,382 +271,516 @@ export default function CreateMemorialForm({
     }
   };
 
-  // Step 1: Basic memorial information
-  if (currentStep === 1) {
-    return (
-      <form onSubmit={handleFirstStepSubmit} className='space-y-6'>
-        {error && (
-          <div className='bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded'>
-            <p>{error}</p>
-          </div>
-        )}
-
-        <div className='space-y-6'>
-          <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
-            <div>
-              <label
-                htmlFor='firstName'
-                className='block text-sm font-medium text-gray-700'
-              >
-                First Name
-              </label>
-              <input
-                type='text'
-                name='firstName'
-                id='firstName'
-                required
-                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='middleName'
-                className='block text-sm font-medium text-gray-700'
-              >
-                Middle Name (Optional)
-              </label>
-              <input
-                type='text'
-                name='middleName'
-                id='middleName'
-                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='lastName'
-                className='block text-sm font-medium text-gray-700'
-              >
-                Last Name
-              </label>
-              <input
-                type='text'
-                name='lastName'
-                id='lastName'
-                required
-                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-              />
-            </div>
-          </div>
-
-          <div className='grid grid-cols-2 gap-4'>
-            <div>
-              <label
-                htmlFor='birthDate'
-                className='block text-sm font-medium text-gray-700'
-              >
-                Date of Birth
-              </label>
-              <input
-                type='date'
-                name='birthDate'
-                id='birthDate'
-                required
-                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='deathDate'
-                className='block text-sm font-medium text-gray-700'
-              >
-                Date of Passing
-              </label>
-              <input
-                type='date'
-                name='deathDate'
-                id='deathDate'
-                required
-                className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor='shortBio'
-              className='block text-sm font-medium text-gray-700'
-            >
-              Brief Biography
-            </label>
-            <textarea
-              name='shortBio'
-              id='shortBio'
-              rows={4}
-              className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2'
-            />
-          </div>
-        </div>
-
-        <div className='pt-4 border-t border-gray-200'>
-          <div className='flex items-start'>
-            <div className='flex items-center h-5'>
-              <input
-                id='isPublic'
-                name='isPublic'
-                type='checkbox'
-                checked={isPublic}
-                onChange={(e) => {
-                  setIsPublic(e.target.checked);
-                }}
-                className='h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500'
-              />
-            </div>
-            <div className='ml-3 text-sm'>
-              <label htmlFor='isPublic' className='font-medium text-gray-700'>
-                Make this memorial public
-              </label>
-              <p className='text-gray-500'>
-                Public memorials will be visible to anyone who visits the site
-                and can be found in search results. By making this memorial
-                public, you agree to our{' '}
-                <Link
-                  href='/terms-of-service'
-                  className='text-blue-600 hover:underline'
-                  target='_blank'
-                >
-                  Terms of Service
-                </Link>
-                .
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <button
-          type='submit'
-          disabled={isSubmitting}
-          className='w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:opacity-50'
-        >
-          {isSubmitting ? 'Creating...' : 'Continue to Photos'}
-        </button>
-      </form>
-    );
-  }
-
-  // Step 2: Main and cover photos
-  if (currentStep === 2) {
-    return (
-      <form
-        onSubmit={handleSecondStepSubmit}
-        className='space-y-6'
-        noValidate
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-          }
-        }}
-      >
-        {error && (
-          <div className='bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded'>
-            <p>{error}</p>
-          </div>
-        )}
-
-        <div className='mb-4'>
-          <h2 className='text-xl font-bold'>Add Photos</h2>
-        </div>
-
-        <div className='space-y-6'>
-          <div>
-            <label className='block text-sm font-medium text-gray-700 mb-2'>
-              Main Photo
-            </label>
-            <MemorialPhotoUpload
-              memorialId={memorialId!}
-              isMainPhoto={true}
-              onUploadComplete={(url) => {
-                setMainPhotoUrl(url);
-                setUploadsInProgress((prev) => prev - 1);
-              }}
-              onError={(error) => {
-                setError(error);
-                setUploadsInProgress((prev) => prev - 1);
-              }}
-              onUploadStart={() => {
-                setUploadsInProgress((prev) => prev + 1);
-              }}
-            />
-            <p className='mt-2 text-sm text-gray-500'>
-              This photo will be displayed prominently on your memorial page.
-            </p>
-          </div>
-
-          <div>
-            <label className='block text-sm font-medium text-gray-700 mb-2'>
-              Cover Photos
-            </label>
-            <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4'>
-              {[0, 1, 2, 3, 4].map((index) => (
-                <MemorialPhotoUpload
-                  key={index}
-                  memorialId={memorialId!}
-                  isMainPhoto={false}
-                  coverIndex={index}
-                  onUploadComplete={(url) => {
-                    setCoverPhotoUrls((prev) => {
-                      const updated = [...prev];
-                      updated[index] = url;
-                      return updated;
-                    });
-                    setUploadsInProgress((prev) => prev - 1);
-                  }}
-                  onError={(error) => {
-                    setError(error);
-                    setUploadsInProgress((prev) => prev - 1);
-                  }}
-                  onUploadStart={() => {
-                    setUploadsInProgress((prev) => prev + 1);
-                  }}
-                />
-              ))}
-            </div>
-            <p className='mt-2 text-sm text-gray-500'>
-              Cover photos will be used as background images for your memorial.
-            </p>
-          </div>
-        </div>
-
-        <div className='flex justify-between'>
-          <button
-            type='button'
-            onClick={() => setCurrentStep(1)}
-            className='px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50'
-          >
-            Back
-          </button>
-          <button
-            type='submit'
-            disabled={isSubmitting || uploadsInProgress > 0}
-            className='px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50'
-          >
-            {isSubmitting
-              ? 'Saving...'
-              : uploadsInProgress > 0
-              ? `Uploading (${uploadsInProgress} in progress)...`
-              : 'Continue to Service Information'}
-          </button>
-        </div>
-      </form>
-    );
-  }
-
-  // New Step 3 - Service Information
   return (
-    <form onSubmit={handleServiceInfoSubmit} className='space-y-6'>
+    <div className='space-y-8'>
+      {/* Step Indicator */}
+      <div className='flex items-center justify-center space-x-8'>
+        {steps.map((step, index) => {
+          const Icon = step.icon;
+          const isActive = currentStep === step.number;
+          const isCompleted = step.completed;
+
+          return (
+            <div key={step.number} className='flex items-center'>
+              <div className='flex flex-col items-center'>
+                <div
+                  className={`
+                  flex h-12 w-12 items-center justify-center rounded-full border-2 transition-colors
+                  ${
+                    isActive
+                      ? 'border-amber-500 bg-amber-500 text-white'
+                      : isCompleted
+                      ? 'border-green-500 bg-green-500 text-white'
+                      : 'border-gray-300 bg-white text-gray-400'
+                  }
+                `}
+                >
+                  {isCompleted ? (
+                    <Check className='h-6 w-6' />
+                  ) : (
+                    <Icon className='h-6 w-6' />
+                  )}
+                </div>
+                <span
+                  className={`mt-2 text-sm font-medium ${
+                    isActive ? 'text-amber-600' : 'text-gray-500'
+                  }`}
+                >
+                  {step.title}
+                </span>
+              </div>
+              {index < steps.length - 1 && (
+                <div className='h-px w-16 bg-gray-300 mx-4' />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Error Display */}
       {error && (
-        <div className='bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded'>
-          <p>{error}</p>
+        <div className='bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg'>
+          <p className='text-sm'>{error}</p>
         </div>
       )}
 
-      <div className='bg-white shadow rounded-lg p-6'>
-        <h2 className='text-xl font-semibold text-gray-800 mb-6'>
-          Service Information (Optional)
-        </h2>
+      {/* Step 1: Basic memorial information */}
+      {currentStep === 1 && (
+        <Card className='border-amber-200'>
+          <CardHeader>
+            <CardTitle className='flex items-center gap-2 text-amber-700'>
+              <User className='h-5 w-5' />
+              Basic Information
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleFirstStepSubmit} className='space-y-6'>
+              <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
+                <div>
+                  <Label htmlFor='firstName'>First Name</Label>
+                  <Input
+                    type='text'
+                    name='firstName'
+                    id='firstName'
+                    required
+                    className='mt-1'
+                  />
+                </div>
+                <div>
+                  <Label htmlFor='middleName'>Middle Name (Optional)</Label>
+                  <Input
+                    type='text'
+                    name='middleName'
+                    id='middleName'
+                    className='mt-1'
+                  />
+                </div>
+                <div>
+                  <Label htmlFor='lastName'>Last Name</Label>
+                  <Input
+                    type='text'
+                    name='lastName'
+                    id='lastName'
+                    required
+                    className='mt-1'
+                  />
+                </div>
+              </div>
 
-        <div className='space-y-4'>
-          <div>
-            <label
-              htmlFor='serviceCaption'
-              className='block text-sm font-medium text-gray-700 mb-2'
+              <div className='grid grid-cols-2 gap-4'>
+                <div className='relative'>
+                  <Label>Date of Birth</Label>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    className={cn(
+                      'w-full justify-start text-left font-normal mt-1',
+                      !birthDate && 'text-muted-foreground'
+                    )}
+                    onClick={() => setShowBirthCalendar(!showBirthCalendar)}
+                  >
+                    <CalendarIcon className='mr-2 h-4 w-4' />
+                    {birthDate
+                      ? format(birthDate, 'PPP')
+                      : 'Select date of birth'}
+                  </Button>
+                  {showBirthCalendar && (
+                    <div className='absolute z-50 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-3'>
+                      <Calendar
+                        mode='single'
+                        selected={birthDate}
+                        onSelect={(date) => {
+                          setBirthDate(date);
+                          setShowBirthCalendar(false);
+                        }}
+                        disabled={(date) =>
+                          date > new Date() || date < new Date('1900-01-01')
+                        }
+                        initialFocus
+                        captionLayout='dropdown'
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className='relative'>
+                  <Label>Date of Passing</Label>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    className={cn(
+                      'w-full justify-start text-left font-normal mt-1',
+                      !deathDate && 'text-muted-foreground'
+                    )}
+                    onClick={() => setShowDeathCalendar(!showDeathCalendar)}
+                  >
+                    <CalendarIcon className='mr-2 h-4 w-4' />
+                    {deathDate
+                      ? format(deathDate, 'PPP')
+                      : 'Select date of passing'}
+                  </Button>
+                  {showDeathCalendar && (
+                    <div className='absolute z-50 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-3'>
+                      <Calendar
+                        mode='single'
+                        selected={deathDate}
+                        onSelect={(date) => {
+                          setDeathDate(date);
+                          setShowDeathCalendar(false);
+                        }}
+                        disabled={(date) =>
+                          date > new Date() || date < new Date('1900-01-01')
+                        }
+                        initialFocus
+                        captionLayout='dropdown'
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor='shortBio'>Brief Biography</Label>
+                <textarea
+                  name='shortBio'
+                  id='shortBio'
+                  rows={4}
+                  className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
+                  placeholder='Share a brief description of your loved one...'
+                />
+              </div>
+
+              <div className='pt-4 border-t border-gray-200'>
+                <div className='flex items-start space-x-3'>
+                  <input
+                    type='checkbox'
+                    id='isPublic'
+                    name='isPublic'
+                    checked={isPublic}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setIsPublic(e.target.checked)
+                    }
+                    className='h-4 w-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500 mt-1'
+                  />
+                  <div className='space-y-1'>
+                    <Label htmlFor='isPublic' className='text-sm font-medium'>
+                      Make this memorial public
+                    </Label>
+                    <p className='text-xs text-muted-foreground'>
+                      Public memorials will be visible to anyone who visits the
+                      site and can be found in search results. By making this
+                      memorial public, you agree to our{' '}
+                      <Link
+                        href='/terms-of-service'
+                        className='text-amber-600 hover:text-amber-700 underline'
+                        target='_blank'
+                      >
+                        Terms of Service
+                      </Link>
+                      .
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <Button
+                type='submit'
+                disabled={isSubmitting}
+                className='w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                size='lg'
+              >
+                {isSubmitting ? 'Creating...' : 'Continue to Photos'}
+                <ChevronRight className='ml-2 h-4 w-4' />
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Step 2: Main and cover photos */}
+      {currentStep === 2 && (
+        <Card className='border-amber-200'>
+          <CardHeader>
+            <CardTitle className='flex items-center gap-2 text-amber-700'>
+              <Camera className='h-5 w-5' />
+              Add Photos
+            </CardTitle>
+            <p className='text-sm text-muted-foreground'>
+              Add a main photo and a cover photo for your memorial.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleSecondStepSubmit}
+              className='space-y-8'
+              noValidate
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                }
+              }}
             >
-              Service Caption
-            </label>
-            <textarea
-              id='serviceCaption'
-              value={serviceCaption}
-              onChange={(e) => setServiceCaption(e.target.value)}
-              className='w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500'
-              rows={4}
-            />
-          </div>
+              <div className='grid grid-cols-1 md:grid-cols-2 gap-8'>
+                {/* Main Photo */}
+                <div>
+                  <Label className='text-base font-medium mb-4 block'>
+                    Main Photo
+                  </Label>
+                  <MemorialPhotoUpload
+                    memorialId={memorialId!}
+                    isMainPhoto={true}
+                    onUploadComplete={(url) => {
+                      setMainPhotoUrl(url);
+                      setUploadsInProgress((prev) => prev - 1);
+                    }}
+                    onError={(error) => {
+                      setError(error);
+                      setUploadsInProgress((prev) => prev - 1);
+                    }}
+                    onUploadStart={() => {
+                      setUploadsInProgress((prev) => prev + 1);
+                    }}
+                  />
+                </div>
 
-          <div>
-            <label
-              htmlFor='serviceDate'
-              className='block text-sm font-medium text-gray-700 mb-2'
-            >
-              Service Date & Time
-            </label>
-            <input
-              type='datetime-local'
-              id='serviceDate'
-              value={serviceDate}
-              onChange={(e) => setServiceDate(e.target.value)}
-              className='w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500'
-            />
-          </div>
+                {/* Cover Photo */}
+                <div>
+                  <Label className='text-base font-medium mb-4 block'>
+                    Cover Photo
+                  </Label>
+                  <MemorialPhotoUpload
+                    memorialId={memorialId!}
+                    isMainPhoto={false}
+                    coverIndex={0}
+                    onUploadComplete={(url) => {
+                      setCoverPhotoUrl(url);
+                      setUploadsInProgress((prev) => prev - 1);
+                    }}
+                    onError={(error) => {
+                      setError(error);
+                      setUploadsInProgress((prev) => prev - 1);
+                    }}
+                    onUploadStart={() => {
+                      setUploadsInProgress((prev) => prev + 1);
+                    }}
+                  />
+                  <p className='mt-2 text-xs text-muted-foreground'>
+                    This photo will be used as a background image for your
+                    memorial.
+                  </p>
+                </div>
+              </div>
 
-          <div>
-            <label
-              htmlFor='locationName'
-              className='block text-sm font-medium text-gray-700 mb-2'
-            >
-              Location Name
-            </label>
-            <input
-              type='text'
-              id='locationName'
-              value={locationName}
-              onChange={(e) => setLocationName(e.target.value)}
-              placeholder="e.g., St. Mary's Church"
-              className='w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500'
-            />
-          </div>
+              <div className='flex justify-between pt-6'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setCurrentStep(1)}
+                  className='border-amber-200 text-amber-700 hover:bg-amber-50'
+                >
+                  <ChevronLeft className='mr-2 h-4 w-4' />
+                  Back
+                </Button>
+                <Button
+                  type='submit'
+                  disabled={isSubmitting || uploadsInProgress > 0}
+                  className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                >
+                  {isSubmitting
+                    ? 'Saving...'
+                    : uploadsInProgress > 0
+                    ? `Uploading (${uploadsInProgress} in progress)...`
+                    : 'Continue to Service Information'}
+                  <ChevronRight className='ml-2 h-4 w-4' />
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
-          <div>
-            <label
-              htmlFor='locationAddress'
-              className='block text-sm font-medium text-gray-700 mb-2'
-            >
-              Location Address
-            </label>
-            <input
-              type='text'
-              id='locationAddress'
-              value={locationAddress}
-              onChange={(e) => setLocationAddress(e.target.value)}
-              placeholder='e.g., 123 Main St, Anytown, CA 12345'
-              className='w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500'
-            />
-          </div>
+      {/* Step 3: Service Information */}
+      {currentStep === 3 && (
+        <Card className='border-amber-200'>
+          <CardHeader>
+            <CardTitle className='flex items-center gap-2 text-amber-700'>
+              <CalendarIcon className='h-5 w-5' />
+              Service Information
+            </CardTitle>
+            <p className='text-sm text-muted-foreground'>
+              All fields are optional. You can add this information later if
+              needed.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleServiceInfoSubmit} className='space-y-6'>
+              <div>
+                <Label
+                  htmlFor='serviceCaption'
+                  className='flex items-center gap-2'
+                >
+                  <FileText className='h-4 w-4' />
+                  Service Caption
+                </Label>
+                <textarea
+                  id='serviceCaption'
+                  value={serviceCaption}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                    setServiceCaption(e.target.value)
+                  }
+                  className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
+                  rows={4}
+                  placeholder='Write a message about the memorial service...'
+                />
+              </div>
 
-          <div>
-            <label
-              htmlFor='obituary'
-              className='block text-sm font-medium text-gray-700 mb-2'
-            >
-              Obituary
-            </label>
-            <textarea
-              id='obituary'
-              value={obituary}
-              onChange={(e) => setObituary(e.target.value)}
-              className='w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500'
-              rows={8}
-              placeholder='Share memories and celebrate the life of your loved one...'
-            />
-          </div>
-        </div>
-      </div>
+              <div>
+                <Label className='flex items-center gap-2'>
+                  <CalendarIcon className='h-4 w-4' />
+                  Service Date & Time
+                </Label>
+                <div className='grid grid-cols-1 md:grid-cols-2 gap-3 mt-1'>
+                  <div className='relative'>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      className={cn(
+                        'w-full justify-start text-left font-normal',
+                        !serviceDateTime && 'text-muted-foreground'
+                      )}
+                      onClick={() =>
+                        setShowServiceCalendar(!showServiceCalendar)
+                      }
+                    >
+                      <CalendarIcon className='mr-2 h-4 w-4' />
+                      {serviceDateTime
+                        ? format(serviceDateTime, 'PPP')
+                        : 'Select date'}
+                    </Button>
+                    {showServiceCalendar && (
+                      <div className='absolute z-50 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-3'>
+                        <Calendar
+                          mode='single'
+                          selected={serviceDateTime}
+                          onSelect={(date) => {
+                            setServiceDateTime(date);
+                            setShowServiceCalendar(false);
+                          }}
+                          disabled={(date) => date < new Date('1900-01-01')}
+                          initialFocus
+                          captionLayout='dropdown'
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <Input
+                    type='time'
+                    value={serviceTime}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setServiceTime(e.target.value)
+                    }
+                    placeholder='Select time'
+                    className='w-full cursor-pointer hover:bg-gray-50 focus:bg-white transition-colors px-3 py-2 text-left'
+                  />
+                </div>
+                {(serviceDateTime || serviceTime) && (
+                  <p className='text-xs text-muted-foreground mt-2'>
+                    {serviceDateTime && serviceTime
+                      ? `Service scheduled for ${format(
+                          getServiceDateTime()!,
+                          "PPP 'at' p"
+                        )}`
+                      : serviceDateTime
+                      ? `Date: ${format(serviceDateTime, 'PPP')}`
+                      : serviceTime
+                      ? `Time: ${serviceTime}`
+                      : ''}
+                  </p>
+                )}
+              </div>
 
-      <div className='flex justify-between'>
-        <button
-          type='button'
-          onClick={() => setCurrentStep(2)}
-          className='px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50'
-        >
-          Back
-        </button>
-        <button
-          type='submit'
-          disabled={isSubmitting}
-          className='px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50'
-        >
-          {isSubmitting ? 'Saving...' : 'Continue to Payment'}
-        </button>
-      </div>
-    </form>
+              <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+                <div>
+                  <Label
+                    htmlFor='locationName'
+                    className='flex items-center gap-2'
+                  >
+                    <MapPin className='h-4 w-4' />
+                    Location Name
+                  </Label>
+                  <Input
+                    type='text'
+                    id='locationName'
+                    value={locationName}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setLocationName(e.target.value)
+                    }
+                    placeholder="e.g., St. Mary's Church"
+                    className='mt-1'
+                  />
+                </div>
+
+                <div>
+                  <Label
+                    htmlFor='locationAddress'
+                    className='flex items-center gap-2'
+                  >
+                    <MapPin className='h-4 w-4' />
+                    Location Address
+                  </Label>
+                  <Input
+                    type='text'
+                    id='locationAddress'
+                    value={locationAddress}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setLocationAddress(e.target.value)
+                    }
+                    placeholder='e.g., 123 Main St, Anytown, CA 12345'
+                    className='mt-1'
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor='obituary' className='flex items-center gap-2'>
+                  <FileText className='h-4 w-4' />
+                  Obituary
+                </Label>
+                <textarea
+                  id='obituary'
+                  value={obituary}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                    setObituary(e.target.value)
+                  }
+                  className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
+                  rows={8}
+                  placeholder='Share memories and celebrate the life of your loved one...'
+                />
+              </div>
+
+              <div className='flex justify-between pt-6'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setCurrentStep(2)}
+                  className='border-amber-200 text-amber-700 hover:bg-amber-50'
+                >
+                  <ChevronLeft className='mr-2 h-4 w-4' />
+                  Back
+                </Button>
+                <Button
+                  type='submit'
+                  disabled={isSubmitting}
+                  className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                  size='lg'
+                >
+                  {isSubmitting ? 'Saving...' : 'Continue to Payment'}
+                  <ChevronRight className='ml-2 h-4 w-4' />
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }

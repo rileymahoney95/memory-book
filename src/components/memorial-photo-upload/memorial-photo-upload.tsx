@@ -2,6 +2,10 @@
 
 import { useState, useRef } from 'react';
 import Image from 'next/image';
+import { Upload, Camera, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import { cn } from '@/lib/utils';
 import { ALLOWED_MIME_TYPES, FILE_SIZE_LIMITS } from '@/lib/s3/types';
 
 interface MemorialPhotoUploadProps {
@@ -153,32 +157,75 @@ export default function MemorialPhotoUpload({
     }
   };
 
+  const handleRemovePhoto = () => {
+    setPreviewUrl(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const photoType = isMainPhoto
     ? 'Main Photo'
     : `Cover Photo ${coverIndex + 1}`;
 
   return (
-    <div className='relative'>
+    <div className='space-y-4'>
       {/* Preview Area */}
       <div
-        className={`mb-4 ${
-          isMainPhoto ? 'w-40 h-40' : 'w-full h-32'
-        } rounded-lg overflow-hidden relative bg-gray-100 border border-gray-300`}
+        className={cn(
+          'relative rounded-lg overflow-hidden border-2 border-dashed transition-colors',
+          'w-full h-48',
+          previewUrl
+            ? 'border-amber-200 bg-amber-50'
+            : 'border-gray-300 bg-gray-50 hover:border-amber-300 hover:bg-amber-50'
+        )}
       >
         {previewUrl ? (
-          <Image
-            src={previewUrl}
-            alt={photoType}
-            fill
-            className='object-cover'
-          />
+          <div className='relative w-full h-full group'>
+            <Image
+              src={previewUrl}
+              alt={photoType}
+              fill
+              className='object-cover'
+            />
+            {/* Remove button overlay */}
+            <div className='absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center'>
+              <Button
+                type='button'
+                variant='destructive'
+                size='sm'
+                onClick={handleRemovePhoto}
+                disabled={isUploading}
+                className='bg-red-500 hover:bg-red-600'
+              >
+                <X className='h-4 w-4 mr-1' />
+                Remove
+              </Button>
+            </div>
+          </div>
         ) : (
-          <div className='flex items-center justify-center h-full'>
-            <span className='text-gray-400 text-sm text-center px-4'>
-              {isMainPhoto
-                ? 'Add a main photo of your loved one'
-                : `Add cover photo ${coverIndex + 1}`}
-            </span>
+          <div
+            className='flex flex-col items-center justify-center h-full cursor-pointer'
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <div className='flex flex-col items-center space-y-2 text-center p-4'>
+              <div className='flex h-10 w-10 items-center justify-center rounded-full bg-amber-100'>
+                <Camera className='h-5 w-5 text-amber-600' />
+              </div>
+              <div className='space-y-1'>
+                <p className='text-sm font-medium text-gray-700'>
+                  {isMainPhoto
+                    ? 'Add main photo'
+                    : `Add cover photo ${coverIndex + 1}`}
+                </p>
+                <p className='text-xs text-gray-500'>
+                  Click to upload or drag and drop
+                </p>
+                <p className='text-xs text-gray-400'>
+                  PNG, JPG, GIF up to {FILE_SIZE_LIMITS.image / (1024 * 1024)}MB
+                </p>
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -193,33 +240,46 @@ export default function MemorialPhotoUpload({
         accept={ALLOWED_MIME_TYPES.image.join(',')}
       />
 
-      <button
-        type='button'
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          fileInputRef.current?.click();
-        }}
-        disabled={isUploading}
-        className='px-4 py-2 text-sm bg-blue-500 text-white rounded-lg disabled:opacity-50 hover:bg-blue-600 transition-colors'
-      >
-        {isUploading
-          ? 'Uploading...'
-          : previewUrl
-          ? 'Change Photo'
-          : `Upload ${photoType}`}
-      </button>
+      <div className='space-y-2'>
+        <Button
+          type='button'
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fileInputRef.current?.click();
+          }}
+          disabled={isUploading}
+          className={cn(
+            'w-full',
+            previewUrl
+              ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+              : 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+          )}
+          size='sm'
+        >
+          <Upload className='h-4 w-4 mr-2' />
+          {isUploading
+            ? 'Uploading...'
+            : previewUrl
+            ? 'Change Photo'
+            : `Upload ${photoType}`}
+        </Button>
 
-      {isUploading && (
-        <div className='mt-2'>
-          <div className='h-2 bg-gray-200 rounded'>
-            <div
-              className='h-full bg-blue-500 rounded transition-all duration-300'
-              style={{ width: `${progress}%` }}
-            />
+        {isUploading && (
+          <div className='space-y-2'>
+            <Progress value={progress} className='w-full h-2' />
+            <p className='text-xs text-center text-muted-foreground'>
+              Uploading... {progress}%
+            </p>
           </div>
-          <p className='text-sm text-gray-600 mt-1'>{progress}%</p>
-        </div>
+        )}
+      </div>
+
+      {/* Helper text for main photo */}
+      {isMainPhoto && !previewUrl && (
+        <p className='text-xs text-muted-foreground text-center'>
+          This photo will be displayed prominently on the memorial page
+        </p>
       )}
     </div>
   );

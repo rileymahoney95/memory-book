@@ -1,20 +1,32 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { Button } from '../ui/button';
 
-export default function CTAButton() {
+interface CTAButtonProps {
+  className?: string;
+  buttonText: string;
+  size?: 'sm' | 'lg' | 'default' | 'icon' | null | undefined;
+}
+
+export default function CTAButton({
+  buttonText,
+  size = 'lg',
+  className,
+}: CTAButtonProps) {
   const router = useRouter();
 
   const handleClick = () => {
-    router.push('/signup');
+    router.push('/auth/signup');
   };
 
   return (
-    <button
-      className='bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors'
+    <Button
+      size={size}
+      className={`bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 ${className}`}
       onClick={handleClick}
     >
-      Get Started
-    </button>
+      {buttonText}
+    </Button>
   );
 }
