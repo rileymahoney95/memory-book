@@ -24,6 +24,9 @@ export class DynamoMediaClient extends BaseDynamoClient {
     contentType: string;
     fileSize: number;
     s3Key: string;
+    caption?: string;
+    contributorFirstName?: string;
+    contributorLastName?: string;
   }): Promise<MediaRecord> {
     const timestamp = Date.now();
     const mediaId = `MEDIA#${timestamp}#${data.filename}`;
@@ -39,8 +42,14 @@ export class DynamoMediaClient extends BaseDynamoClient {
       originalFileName: data.filename,
       processingStatus: 'pending',
       uploadedByUserId: data.userId,
-      uploadedByEmail: data.userId, // Since we're using email as userId
       uploadedAt: new Date(timestamp).toISOString(),
+      ...(data.caption && { caption: data.caption }),
+      ...(data.contributorFirstName && {
+        contributorFirstName: data.contributorFirstName,
+      }),
+      ...(data.contributorLastName && {
+        contributorLastName: data.contributorLastName,
+      }),
     };
 
     try {

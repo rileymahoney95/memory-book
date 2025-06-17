@@ -195,3 +195,189 @@ MemoryBook is a Next.js 15-based digital memorial platform that allows families 
 5. **Performance**: Fast loading times show respect for users' time and grief
 
 Remember: This is not just a photo sharing app - it's a sacred space for families to honor their loved ones. Every design and technical decision should reflect this responsibility.
+
+### Media Attribution Architecture ⭐ **NEW - FULLY OPERATIONAL**
+
+- **Enhanced Media Upload System**: Complete contributor attribution and caption persistence across all media types
+- **Universal Contributor Pattern**: Consistent "Who is sharing this memory?" UI across Text, Photos, Videos, and Audio
+- **Database Schema Enhancement**: MediaRecord extended with `contributorFirstName`, `contributorLastName`, and enhanced `caption` fields
+- **Safe Display Logic**: Proper handling of undefined contributor names with intelligent fallbacks
+
+### Critical Media Upload Patterns
+
+#### **Two-Step Upload Flow (NEW)**
+
+```typescript
+// Professional MediaUpload component with contributor attribution
+<MediaUpload
+  memorialId={memorialId}
+  showContributorFields={true} // Enable contributor collection
+  showCaptionField={true} // Enable caption collection
+  onUploadComplete={handleUploadComplete}
+/>
+
+// Implementation supports:
+// 1. File selection with validation
+// 2. Contributor/caption form with shadcn components
+// 3. Upload confirmation with progress feedback
+```
+
+#### **Contributor Attribution API Pattern**
+
+```typescript
+// Enhanced metadata endpoint usage
+await fetch('/api/media/metadata', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    memorialId,
+    key,
+    mediaType,
+    contentType: file.type,
+    fileSize: file.size,
+    caption: caption.trim() || undefined,
+    contributorFirstName: contributorFirstName.trim() || undefined,
+    contributorLastName: contributorLastName.trim() || undefined,
+  }),
+});
+```
+
+#### **Safe Contributor Display Pattern (CRITICAL)**
+
+```typescript
+// ALWAYS use this pattern for displaying contributor names
+const getContributorName = () => {
+  const firstName = record.contributorFirstName?.trim();
+  const lastName = record.contributorLastName?.trim();
+
+  if (!firstName && !lastName) {
+    return 'Anonymous';
+  }
+
+  if (firstName && lastName) {
+    return `${firstName} ${lastName.slice(0, 1)}.`;
+  }
+
+  return firstName || lastName || 'Anonymous';
+};
+
+// Prevents "undefined undefined." display issues
+```
+
+#### **Cross-Media Type Support**
+
+```typescript
+// Text Memories: Include contributor in submitTextMemory()
+const submitTextMemory = async (content: string) => {
+  // Upload text file to S3 with contributor metadata
+  const metadataResponse = await fetch('/api/media/metadata', {
+    body: JSON.stringify({
+      contributorFirstName: contributorFirstName.trim() || undefined,
+      contributorLastName: contributorLastName.trim() || undefined,
+    }),
+  });
+};
+
+// Audio Recordings: Include contributor in uploadAudioRecordings()
+// Photo/Video: Use enhanced MediaUpload component
+```
+
+### Enhanced Database Patterns
+
+#### **MediaRecord Schema (UPDATED)**
+
+```typescript
+export interface MediaRecord {
+  // Existing fields...
+
+  // NEW: Contributor Attribution
+  contributorFirstName?: string;
+  contributorLastName?: string;
+  caption?: string; // Enhanced for all media types
+
+  // All fields properly optional for backward compatibility
+}
+```
+
+#### **DynamoMediaClient Enhancement**
+
+```typescript
+// Enhanced createMediaRecord method
+const record = await dynamo.createMediaRecord({
+  // Standard fields...
+  caption,
+  contributorFirstName,
+  contributorLastName,
+});
+
+// Proper handling of undefined values with conditional spreading
+...(data.caption && { caption: data.caption }),
+...(data.contributorFirstName && { contributorFirstName: data.contributorFirstName }),
+...(data.contributorLastName && { contributorLastName: data.contributorLastName }),
+```
+
+### User Experience Principles ⭐ **ENHANCED**
+
+#### **Family Collaboration Focus**
+
+- **Contributor Attribution**: Every upload can optionally identify who is sharing the memory
+- **Anonymous Support**: Graceful handling when contributor information isn't provided
+- **Consistent UI**: Same contributor form pattern across all media types
+- **Respectful Design**: "Who is sharing this memory?" messaging appropriate for memorial context
+
+#### **Professional Form Design**
+
+```typescript
+// Consistent contributor UI pattern (use everywhere)
+<div className='mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200'>
+  <Label className='text-sm font-medium text-gray-700 mb-3 block'>
+    Who is sharing this memory? (Optional)
+  </Label>
+  <div className='grid grid-cols-2 gap-3'>
+    <Input placeholder='First name' />
+    <Input placeholder='Last name' />
+  </div>
+</div>
+```
+
+### Memory Display Enhancements
+
+#### **Memory Wall Attribution**
+
+- **Safe Rendering**: Uses getContributorName() pattern to prevent undefined display
+- **Professional Layout**: Contributor names integrated with amber theme design
+- **Anonymous Fallback**: Clean "Anonymous" display when no contributor provided
+- **Respectful Context**: Appropriate for memorial and family sharing context
+
+### Future Enhancement Patterns
+
+#### **Collaboration Features Ready For**
+
+- **Contributor Filtering**: Filter memories by contributor name in galleries
+- **Family Management**: Manage family contributors with roles and permissions
+- **Activity Feeds**: Show recent contributions with contributor attribution
+- **Contributor Statistics**: Track contribution counts by family member
+
+#### **Database Optimization Opportunities**
+
+- **Contributor Index**: Consider GSI on contributorFirstName for efficient filtering
+- **Family Relationship Tracking**: Future enhancement to connect contributors to family roles
+- **Contribution Analytics**: Track and display family participation metrics
+
+### Implementation Notes
+
+#### **Component Enhancement Patterns**
+
+- **MediaUpload**: Now supports conditional contributor/caption fields
+- **Form Management**: Proper state management with automatic cleanup after upload
+- **Progress Feedback**: Enhanced loading states with themed progress indicators
+- **Error Handling**: Comprehensive validation and user-friendly error messages
+
+#### **API Integration**
+
+- **Backward Compatibility**: All existing uploads continue working
+- **Optional Fields**: New contributor fields are properly optional
+- **Type Safety**: Full TypeScript support for enhanced MediaRecord interface
+- **Cross-Platform**: Works consistently across all media upload endpoints
+
+This media attribution system provides the foundation for rich family collaboration features while maintaining the respectful, professional experience appropriate for memorial content sharing.

@@ -44,17 +44,28 @@ export default function ThemedMemoryWall({
 }: ThemedMemoryWallProps) {
   const router = useRouter();
   const convertMediaRecordToMemory = (record: MediaRecord): Memory => {
-    const authorEmail = record.uploadedByEmail || '';
-    const authorName = authorEmail.includes('@')
-      ? authorEmail.split('@')[0].replace(/[._-]/g, ' ')
-      : authorEmail || 'Unknown';
+    // Format contributor name properly, handling undefined values
+    const getContributorName = () => {
+      const firstName = record.contributorFirstName?.trim();
+      const lastName = record.contributorLastName?.trim();
+
+      if (!firstName && !lastName) {
+        return 'Anonymous';
+      }
+
+      if (firstName && lastName) {
+        return `${firstName} ${lastName.charAt(0)}.`;
+      }
+
+      return firstName || lastName || 'Anonymous';
+    };
 
     return {
       id: record.mediaId,
       type: record.mediaType as 'image' | 'video' | 'audio' | 'text',
       caption: record.caption,
       author: {
-        name: authorName,
+        name: getContributorName(),
         relationship: 'Family',
       },
       date: new Date(record.uploadedAt).toLocaleDateString('en-US', {
@@ -511,7 +522,7 @@ export default function ThemedMemoryWall({
               </div>
               <div className='flex flex-col'>
                 <p className='font-semibold text-gray-700 text-xs'>
-                  {memory.author.name}
+                  {memory.author.name || 'Anonymous'}
                 </p>
                 <p className='text-gray-500 text-xs'>{memory.date}</p>
               </div>

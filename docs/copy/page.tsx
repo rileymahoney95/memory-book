@@ -27,7 +27,7 @@ export default function Home() {
               space and preserving those moments in a beautifully crafted
               keepsake book.
             </p>
-            <CTAButton />
+            <CTAButton buttonText='Get Started' />
           </div>
         </section>
 
