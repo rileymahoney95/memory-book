@@ -5,8 +5,7 @@
   - Add 
 
 Memorial creation
-  - only upload 2 photos cover and profile
-  - service date needs a done button
+  - stock photos for cover photo
 
 Emailing
 

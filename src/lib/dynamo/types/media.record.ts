@@ -4,17 +4,20 @@ export interface MediaRecord {
   mediaId: string;
 
   // Attributes
-  status: 'public' | 'private' | 'deleted';
-  s3Key: string;
   contentType: string;
-  mediaType: string;
   fileSize: number;
-  caption?: string;
+  mediaType: string;
   originalFileName: string;
   processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
-  uploadedByUserId: string;
-  uploadedByEmail: string;
+  s3Key: string;
+  status: 'public' | 'private' | 'deleted';
+  caption?: string;
   uploadedAt: string;
+  uploadedByUserId: string;
+
+  // Contributor information
+  contributorFirstName?: string;
+  contributorLastName?: string;
 
   // Optional metadata
   width?: number;

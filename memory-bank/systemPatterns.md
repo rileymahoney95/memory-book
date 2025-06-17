@@ -363,48 +363,154 @@ if (!session?.user?.id) {
 // 4. All subsequent requests use session.user.id for authorization
 ```
 
-### 5. Media Upload Pattern ⭐ **FULLY OPERATIONAL**
+### 5. Media Upload Pattern ⭐ **FULLY OPERATIONAL WITH ATTRIBUTION**
 
 ```typescript
-// Presigned URL pattern for secure direct S3 uploads
-1. Client requests upload URL with metadata
+// Enhanced presigned URL pattern with contributor attribution and captions
+1. Client requests upload URL with metadata including contributor info
 2. Server validates request and generates presigned URL with proper Fields
 3. Client uploads directly to S3 using presigned URL fields
 4. Client handles multiple success status codes (200, 201, 204)
-5. Server stores media metadata in DynamoDB
+5. Server stores media metadata with contributor attribution in DynamoDB
 ```
 
 **Critical Implementation Details** ✅:
 
 ```typescript
-// Server-side: Ensure Content-Type is included in Fields
-const { url, fields } = await createPresignedPost(this.s3Client, {
-  Bucket: this.bucket,
-  Key: key,
-  Fields: {
-    'Content-Type': contentType, // Essential for policy compliance
-  },
-  Conditions: [
-    ['content-length-range', 0, FILE_SIZE_LIMITS[mediaType]],
-    ['eq', '$Content-Type', contentType],
-  ],
-  Expires: 3600,
+// Server-side: Metadata endpoint enhanced with contributor fields
+const body = await request.json();
+const {
+  memorialId,
+  key,
+  mediaType,
+  contentType,
+  fileSize,
+  caption,
+  contributorFirstName,
+  contributorLastName,
+} = body;
+
+const record = await dynamo.createMediaRecord({
+  memorialId,
+  userId: session.user.id,
+  filename: key.split('/').pop() || '',
+  mediaType,
+  contentType,
+  fileSize,
+  s3Key: key,
+  caption,
+  contributorFirstName,
+  contributorLastName,
 });
 
-// Client-side: Use only presigned URL fields, handle all success codes
-const formData = new FormData();
-Object.entries(fields).forEach(([fieldName, value]) => {
-  formData.append(fieldName, value as string);
+// Client-side: Enhanced upload with contributor attribution
+const metadataResponse = await fetch('/api/media/metadata', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    memorialId,
+    key,
+    mediaType,
+    contentType: file.type,
+    fileSize: file.size,
+    caption: caption.trim() || undefined,
+    contributorFirstName: contributorFirstName.trim() || undefined,
+    contributorLastName: contributorLastName.trim() || undefined,
+  }),
 });
-formData.append('file', file);
-
-// Handle all S3 success response codes
-if (xhr.status === 200 || xhr.status === 201 || xhr.status === 204) {
-  // Upload successful
-}
 ```
 
-## Database Schema Design ⭐ **IMPLEMENTED**
+#### **Contributor Attribution Pattern** ⭐ **NEW - IMPLEMENTED**
+
+**Universal Contributor Collection**:
+
+```typescript
+// Consistent contributor UI pattern across all media types
+<div className='mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200'>
+  <Label className='text-sm font-medium text-gray-700 mb-3 block'>
+    Who is sharing this memory? (Optional)
+  </Label>
+  <div className='grid grid-cols-2 gap-3'>
+    <div>
+      <Label htmlFor='contributorFirstName' className='text-xs text-gray-600'>
+        First Name
+      </Label>
+      <Input
+        id='contributorFirstName'
+        placeholder='First name'
+        value={contributorFirstName}
+        onChange={(e) => setContributorFirstName(e.target.value)}
+        className='mt-1'
+      />
+    </div>
+    <div>
+      <Label htmlFor='contributorLastName' className='text-xs text-gray-600'>
+        Last Name
+      </Label>
+      <Input
+        id='contributorLastName'
+        placeholder='Last name'
+        value={contributorLastName}
+        onChange={(e) => setContributorLastName(e.target.value)}
+        className='mt-1'
+      />
+    </div>
+  </div>
+</div>
+```
+
+**Safe Display Pattern**:
+
+```typescript
+// Smart contributor name formatting with undefined handling
+const getContributorName = () => {
+  const firstName = record.contributorFirstName?.trim();
+  const lastName = record.contributorLastName?.trim();
+
+  if (!firstName && !lastName) {
+    return 'Anonymous';
+  }
+
+  if (firstName && lastName) {
+    return `${firstName} ${lastName.slice(0, 1)}.`;
+  }
+
+  return firstName || lastName || 'Anonymous';
+};
+```
+
+#### **Enhanced MediaUpload Component Pattern** ⭐ **NEW - IMPLEMENTED**
+
+**Two-Step Upload Flow**:
+
+```typescript
+// Conditional field display with professional UI
+const MediaUpload = ({ showContributorFields, showCaptionField, ...props }) => {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [contributorFirstName, setContributorFirstName] = useState('');
+  const [contributorLastName, setContributorLastName] = useState('');
+  const [caption, setCaption] = useState('');
+
+  // Step 1: File selection
+  if (!selectedFile) {
+    return <FileSelectionUI />;
+  }
+
+  // Step 2: Contributor/Caption form with upload confirmation
+  return (
+    <div className='space-y-4'>
+      <FilePreview file={selectedFile} />
+
+      {showContributorFields && <ContributorFields />}
+      {showCaptionField && <CaptionField />}
+
+      <UploadActions />
+    </div>
+  );
+};
+```
+
+## Database Schema Design ⭐ **ENHANCED WITH ATTRIBUTION**
 
 ### DynamoDB Table Structure
 
@@ -484,24 +590,36 @@ if (xhr.status === 200 || xhr.status === 201 || xhr.status === 204) {
 }
 ```
 
-#### Media Metadata
+#### Media Metadata ⭐ **ENHANCED**
 
 ```typescript
 {
-  PK: "MEMORIAL#${memorialId}",
-  SK: "MEDIA#${mediaId}",
-  mediaId: string,
-  filename: string,
-  originalFilename: string,
-  contentType: string,
-  mediaType: 'image' | 'video' | 'document',
-  fileSize: number,
-  s3Key: string,
-  s3Url: string,
-  uploadedBy: string,
-  uploadedAt: timestamp,
-  caption?: string,
-  tags?: string[]
+  // Primary Key
+  memorialId: string;
+  mediaId: string;
+
+  // Attributes
+  contentType: string;
+  fileSize: number;
+  mediaType: string;
+  originalFileName: string;
+  processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
+  s3Key: string;
+  status: 'public' | 'private' | 'deleted';
+  uploadedAt: string;
+  uploadedByUserId: string;
+
+  // Enhanced Attribution Fields ⭐ **NEW**
+  contributorFirstName?: string;
+  contributorLastName?: string;
+  caption?: string;
+
+  // Optional metadata
+  width?: number;
+  height?: number;
+  duration?: number;
+  thumbnailKey?: string;
+  processedKey?: string;
 }
 ```
 

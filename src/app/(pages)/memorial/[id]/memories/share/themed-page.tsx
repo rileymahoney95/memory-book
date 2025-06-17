@@ -59,6 +59,10 @@ export default function ThemedSharePage({
   const [recordingTime, setRecordingTime] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Contributor information for manual uploads (text and audio)
+  const [contributorFirstName, setContributorFirstName] = useState('');
+  const [contributorLastName, setContributorLastName] = useState('');
+
   // Session management and upload functionality
   const { data: session, status: sessionStatus } = useSession();
   const { redirectToLogin } = useAuthRedirect();
@@ -86,6 +90,9 @@ export default function ThemedSharePage({
   const handleTabChange = (newTab: string) => {
     setActiveTab(newTab);
     setUploadStatus({ type: null, message: '' }); // Clear status when switching tabs
+    // Reset contributor information when switching tabs
+    setContributorFirstName('');
+    setContributorLastName('');
   };
 
   const startRecording = useCallback(async () => {
@@ -211,11 +218,8 @@ export default function ThemedSharePage({
     try {
       // Handle different types of memory submissions based on active tab
       if (activeTab === 'text' && textMemory.trim()) {
-        // TODO: Submit text memory to API
-        setUploadStatus({
-          type: 'success',
-          message: 'Your memory has been shared successfully.',
-        });
+        // Submit text memory to memorial API
+        await submitTextMemory(textMemory);
       } else if (activeTab === 'photos' && photos.length > 0) {
         // Upload all selected photos
         await uploadSelectedFiles(photos, 'image');
@@ -223,11 +227,8 @@ export default function ThemedSharePage({
         // Upload all selected videos
         await uploadSelectedFiles(videos, 'video');
       } else if (activeTab === 'audio' && audioRecordings.length > 0) {
-        // TODO: Submit audio recordings to API
-        setUploadStatus({
-          type: 'success',
-          message: 'Your audio memory has been shared successfully.',
-        });
+        // Upload all audio recordings
+        await uploadAudioRecordings();
       } else {
         setUploadStatus({
           type: 'error',
@@ -301,6 +302,9 @@ export default function ThemedSharePage({
             mediaType,
             contentType: fileItem.file.type,
             fileSize: fileItem.file.size,
+            caption: fileItem.caption.trim() || undefined,
+            contributorFirstName: contributorFirstName.trim() || undefined,
+            contributorLastName: contributorLastName.trim() || undefined,
           }),
         });
 
@@ -316,12 +320,14 @@ export default function ThemedSharePage({
         } uploaded successfully.`,
       });
 
-      // Clear the uploaded files
+      // Clear the uploaded files and contributor information
       if (mediaType === 'image') {
         setPhotos([]);
       } else {
         setVideos([]);
       }
+      setContributorFirstName('');
+      setContributorLastName('');
     } catch (error) {
       throw new Error(error instanceof Error ? error.message : 'Upload failed');
     }
@@ -362,6 +368,182 @@ export default function ThemedSharePage({
   const handleUploadStart = () => {
     // Clear upload status when MediaUpload component starts uploading
     setUploadStatus({ type: null, message: '' });
+  };
+
+  const submitTextMemory = async (content: string) => {
+    // Create a text file and upload it like other media
+    const textFile = new File(
+      [content.trim()],
+      `text-memory-${Date.now()}.txt`,
+      {
+        type: 'text/plain',
+      }
+    );
+
+    // Get presigned URL for text upload
+    const response = await fetch('/api/media/upload', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        memorialId,
+        userId: session?.user?.id,
+        filename: textFile.name,
+        contentType: textFile.type,
+        mediaType: 'text',
+        fileSize: textFile.size,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to get upload URL for text memory');
+    }
+
+    const { url, fields, key } = await response.json();
+
+    // Create form data for S3 upload
+    const formData = new FormData();
+    Object.entries(fields).forEach(([fieldName, value]) => {
+      formData.append(fieldName, value as string);
+    });
+    formData.append('file', textFile);
+
+    // Upload to S3
+    const uploadResponse = await fetch(url, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error('Text memory upload failed');
+    }
+
+    // Create metadata record in DynamoDB
+    const metadataResponse = await fetch('/api/media/metadata', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        memorialId,
+        key,
+        mediaType: 'text',
+        contentType: textFile.type,
+        fileSize: textFile.size,
+        contributorFirstName: contributorFirstName.trim() || undefined,
+        contributorLastName: contributorLastName.trim() || undefined,
+      }),
+    });
+
+    if (!metadataResponse.ok) {
+      throw new Error('Failed to create text memory metadata record');
+    }
+
+    setUploadStatus({
+      type: 'success',
+      message: 'Your memory has been shared successfully.',
+    });
+
+    // Clear the text and contributor information after successful submission
+    setTextMemory('');
+    setContributorFirstName('');
+    setContributorLastName('');
+  };
+
+  const uploadAudioRecordings = async () => {
+    try {
+      for (const recording of audioRecordings) {
+        // Convert blob to File object
+        const audioFile = new File(
+          [recording.blob],
+          `audio-memory-${recording.id}.wav`,
+          {
+            type: 'audio/wav',
+          }
+        );
+
+        // Get presigned URL for audio upload
+        const response = await fetch('/api/media/upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            memorialId,
+            userId: session?.user?.id,
+            filename: audioFile.name,
+            contentType: audioFile.type,
+            mediaType: 'audio',
+            fileSize: audioFile.size,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to get upload URL for audio');
+        }
+
+        const { url, fields, key } = await response.json();
+
+        // Create form data for S3 upload
+        const formData = new FormData();
+        Object.entries(fields).forEach(([fieldName, value]) => {
+          formData.append(fieldName, value as string);
+        });
+        formData.append('file', audioFile);
+
+        // Upload to S3
+        const uploadResponse = await fetch(url, {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!uploadResponse.ok) {
+          throw new Error(`Audio upload failed for ${audioFile.name}`);
+        }
+
+        // Create metadata record in DynamoDB
+        const metadataResponse = await fetch('/api/media/metadata', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            memorialId,
+            key,
+            mediaType: 'audio',
+            contentType: audioFile.type,
+            fileSize: audioFile.size,
+            duration: recording.duration,
+            contributorFirstName: contributorFirstName.trim() || undefined,
+            contributorLastName: contributorLastName.trim() || undefined,
+          }),
+        });
+
+        if (!metadataResponse.ok) {
+          throw new Error('Failed to create audio metadata record');
+        }
+      }
+
+      setUploadStatus({
+        type: 'success',
+        message: `${audioRecordings.length} audio recording${
+          audioRecordings.length > 1 ? 's' : ''
+        } uploaded successfully.`,
+      });
+
+      // Clear audio recordings and contributor information after successful upload and cleanup URLs
+      audioRecordings.forEach((recording) => {
+        URL.revokeObjectURL(recording.url);
+      });
+      setAudioRecordings([]);
+      setContributorFirstName('');
+      setContributorLastName('');
+    } catch (error) {
+      throw new Error(
+        error instanceof Error ? error.message : 'Audio upload failed'
+      );
+    }
   };
 
   // Loading state
@@ -462,6 +644,50 @@ export default function ThemedSharePage({
                     Tell us about a special moment, story, or memory you have of{' '}
                     {firstName}
                   </p>
+
+                  {/* Contributor Information */}
+                  <div className='mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200'>
+                    <Label className='text-sm font-medium text-gray-700 mb-3 block'>
+                      Who is sharing this memory? (Optional)
+                    </Label>
+                    <div className='grid grid-cols-2 gap-3'>
+                      <div>
+                        <Label
+                          htmlFor='textContributorFirstName'
+                          className='text-xs text-gray-600'
+                        >
+                          First Name
+                        </Label>
+                        <Input
+                          id='textContributorFirstName'
+                          placeholder='First name'
+                          value={contributorFirstName}
+                          onChange={(e) =>
+                            setContributorFirstName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                      <div>
+                        <Label
+                          htmlFor='textContributorLastName'
+                          className='text-xs text-gray-600'
+                        >
+                          Last Name
+                        </Label>
+                        <Input
+                          id='textContributorLastName'
+                          placeholder='Last name'
+                          value={contributorLastName}
+                          onChange={(e) =>
+                            setContributorLastName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <Textarea
                     id='memory-text'
                     placeholder={`I remember when ${firstName}...`}
@@ -491,14 +717,47 @@ export default function ThemedSharePage({
                     Share photos that capture special memories with {firstName}
                   </p>
 
-                  {/* Integrated MediaUpload Component */}
-                  <div className='mb-6'>
-                    <MediaUpload
-                      memorialId={memorialId}
-                      onUploadComplete={handleUploadComplete}
-                      onError={handleError}
-                      onUploadStart={handleUploadStart}
-                    />
+                  {/* Contributor Information */}
+                  <div className='mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200'>
+                    <Label className='text-sm font-medium text-gray-700 mb-3 block'>
+                      Who is sharing this memory? (Optional)
+                    </Label>
+                    <div className='grid grid-cols-2 gap-3'>
+                      <div>
+                        <Label
+                          htmlFor='photoContributorFirstName'
+                          className='text-xs text-gray-600'
+                        >
+                          First Name
+                        </Label>
+                        <Input
+                          id='photoContributorFirstName'
+                          placeholder='First name'
+                          value={contributorFirstName}
+                          onChange={(e) =>
+                            setContributorFirstName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                      <div>
+                        <Label
+                          htmlFor='photoContributorLastName'
+                          className='text-xs text-gray-600'
+                        >
+                          Last Name
+                        </Label>
+                        <Input
+                          id='photoContributorLastName'
+                          placeholder='Last name'
+                          value={contributorLastName}
+                          onChange={(e) =>
+                            setContributorLastName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   <input
@@ -581,14 +840,47 @@ export default function ThemedSharePage({
                     Share video memories that bring {firstName}'s story to life
                   </p>
 
-                  {/* Integrated MediaUpload Component */}
-                  <div className='mb-6'>
-                    <MediaUpload
-                      memorialId={memorialId}
-                      onUploadComplete={handleUploadComplete}
-                      onError={handleError}
-                      onUploadStart={handleUploadStart}
-                    />
+                  {/* Contributor Information */}
+                  <div className='mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200'>
+                    <Label className='text-sm font-medium text-gray-700 mb-3 block'>
+                      Who is sharing this memory? (Optional)
+                    </Label>
+                    <div className='grid grid-cols-2 gap-3'>
+                      <div>
+                        <Label
+                          htmlFor='videoContributorFirstName'
+                          className='text-xs text-gray-600'
+                        >
+                          First Name
+                        </Label>
+                        <Input
+                          id='videoContributorFirstName'
+                          placeholder='First name'
+                          value={contributorFirstName}
+                          onChange={(e) =>
+                            setContributorFirstName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                      <div>
+                        <Label
+                          htmlFor='videoContributorLastName'
+                          className='text-xs text-gray-600'
+                        >
+                          Last Name
+                        </Label>
+                        <Input
+                          id='videoContributorLastName'
+                          placeholder='Last name'
+                          value={contributorLastName}
+                          onChange={(e) =>
+                            setContributorLastName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   <input
@@ -670,6 +962,49 @@ export default function ThemedSharePage({
                   <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
                     Record a voice message sharing your memories of {firstName}
                   </p>
+
+                  {/* Contributor Information */}
+                  <div className='mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200'>
+                    <Label className='text-sm font-medium text-gray-700 mb-3 block'>
+                      Who is sharing this memory? (Optional)
+                    </Label>
+                    <div className='grid grid-cols-2 gap-3'>
+                      <div>
+                        <Label
+                          htmlFor='audioContributorFirstName'
+                          className='text-xs text-gray-600'
+                        >
+                          First Name
+                        </Label>
+                        <Input
+                          id='audioContributorFirstName'
+                          placeholder='First name'
+                          value={contributorFirstName}
+                          onChange={(e) =>
+                            setContributorFirstName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                      <div>
+                        <Label
+                          htmlFor='audioContributorLastName'
+                          className='text-xs text-gray-600'
+                        >
+                          Last Name
+                        </Label>
+                        <Input
+                          id='audioContributorLastName'
+                          placeholder='Last name'
+                          value={contributorLastName}
+                          onChange={(e) =>
+                            setContributorLastName(e.target.value)
+                          }
+                          className='mt-1'
+                        />
+                      </div>
+                    </div>
+                  </div>
 
                   <Card className='p-6 text-center shadow-sm border border-gray-100 bg-white/90 backdrop-blur-sm'>
                     {!isRecording ? (

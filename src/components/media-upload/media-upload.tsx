@@ -7,6 +7,11 @@ import {
   ALLOWED_MIME_TYPES,
   FILE_SIZE_LIMITS,
 } from '@/lib/s3/types';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import { Upload } from 'lucide-react';
 
 interface MediaUploadProps {
   memorialId: string;
@@ -17,6 +22,8 @@ interface MediaUploadProps {
   }) => void;
   onError?: (error: string) => void;
   onUploadStart?: () => void;
+  showContributorFields?: boolean;
+  showCaptionField?: boolean;
 }
 
 export interface MediaUploadRef {
@@ -25,10 +32,24 @@ export interface MediaUploadRef {
 }
 
 const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
-  ({ memorialId, onUploadComplete, onError, onUploadStart }, ref) => {
+  (
+    {
+      memorialId,
+      onUploadComplete,
+      onError,
+      onUploadStart,
+      showContributorFields = false,
+      showCaptionField = false,
+    },
+    ref
+  ) => {
     const { data: session, status: sessionStatus } = useSession();
     const [isUploading, setIsUploading] = useState(false);
     const [progress, setProgress] = useState(0);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [contributorFirstName, setContributorFirstName] = useState('');
+    const [contributorLastName, setContributorLastName] = useState('');
+    const [caption, setCaption] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Expose methods to parent component
@@ -63,14 +84,9 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
       return null;
     };
 
-    const handleFileSelect = async (
-      event: React.ChangeEvent<HTMLInputElement>
-    ) => {
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
-
-      // Call onUploadStart to clear any existing status messages
-      onUploadStart?.();
 
       const mediaType = getMediaType(file);
       if (!mediaType) {
@@ -87,6 +103,27 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
         return;
       }
 
+      setSelectedFile(file);
+
+      // If no additional fields are required, upload immediately
+      if (!showContributorFields && !showCaptionField) {
+        handleUpload(file);
+      }
+    };
+
+    const handleUpload = async (file?: File) => {
+      const fileToUpload = file || selectedFile;
+      if (!fileToUpload) return;
+
+      const mediaType = getMediaType(fileToUpload);
+      if (!mediaType) {
+        onError?.('Unsupported file type');
+        return;
+      }
+
+      // Call onUploadStart to clear any existing status messages
+      onUploadStart?.();
+
       setIsUploading(true);
       setProgress(0);
 
@@ -101,10 +138,10 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
           body: JSON.stringify({
             memorialId,
             userId: session.user.id,
-            filename: file.name,
-            contentType: file.type,
+            filename: fileToUpload.name,
+            contentType: fileToUpload.type,
             mediaType,
-            fileSize: file.size,
+            fileSize: fileToUpload.size,
             timestamp,
           }),
         });
@@ -120,7 +157,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
         Object.entries(fields).forEach(([fieldName, value]) => {
           formData.append(fieldName, value as string);
         });
-        formData.append('file', file);
+        formData.append('file', fileToUpload);
 
         // Upload to S3 with progress tracking
         const xhr = new XMLHttpRequest();
@@ -143,8 +180,15 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
                   memorialId,
                   key,
                   mediaType,
-                  contentType: file.type,
-                  fileSize: file.size,
+                  contentType: fileToUpload.type,
+                  fileSize: fileToUpload.size,
+                  caption: showCaptionField ? caption : undefined,
+                  contributorFirstName: showContributorFields
+                    ? contributorFirstName
+                    : undefined,
+                  contributorLastName: showContributorFields
+                    ? contributorLastName
+                    : undefined,
                 }),
               });
 
@@ -153,7 +197,20 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
               }
 
               await metadataResponse.json();
-              onUploadComplete?.({ key, mediaType, contentType: file.type });
+              onUploadComplete?.({
+                key,
+                mediaType,
+                contentType: fileToUpload.type,
+              });
+
+              // Reset form after successful upload
+              setSelectedFile(null);
+              setCaption('');
+              setContributorFirstName('');
+              setContributorLastName('');
+              if (fileInputRef.current) {
+                fileInputRef.current.value = '';
+              }
             } catch (error) {
               console.error('Metadata creation error:', error);
               throw new Error(
@@ -184,7 +241,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
     };
 
     return (
-      <div className='relative'>
+      <div className='space-y-4'>
         <input
           ref={fileInputRef}
           type='file'
@@ -193,6 +250,120 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
           className='hidden'
           accept={Object.values(ALLOWED_MIME_TYPES).flat().join(',')}
         />
+
+        {!selectedFile ? (
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            className='w-full h-24 border-2 border-dashed border-gray-300 hover:border-gray-400'
+          >
+            <div className='text-center'>
+              <Upload className='h-6 w-6 mx-auto mb-2 text-gray-500' />
+              <p className='text-sm text-gray-600'>Click to select file</p>
+            </div>
+          </Button>
+        ) : (
+          <div className='space-y-4'>
+            <div className='p-3 bg-gray-50 rounded-lg'>
+              <p className='text-sm font-medium text-gray-700'>
+                Selected: {selectedFile.name}
+              </p>
+              <p className='text-xs text-gray-500'>
+                {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+              </p>
+            </div>
+
+            {showContributorFields && (
+              <div className='space-y-3'>
+                <Label className='text-sm font-medium text-gray-700'>
+                  Who is sharing this memory? (Optional)
+                </Label>
+                <div className='grid grid-cols-2 gap-3'>
+                  <div>
+                    <Label
+                      htmlFor='contributorFirstName'
+                      className='text-xs text-gray-600'
+                    >
+                      First Name
+                    </Label>
+                    <Input
+                      id='contributorFirstName'
+                      placeholder='First name'
+                      value={contributorFirstName}
+                      onChange={(e) => setContributorFirstName(e.target.value)}
+                      className='mt-1'
+                    />
+                  </div>
+                  <div>
+                    <Label
+                      htmlFor='contributorLastName'
+                      className='text-xs text-gray-600'
+                    >
+                      Last Name
+                    </Label>
+                    <Input
+                      id='contributorLastName'
+                      placeholder='Last name'
+                      value={contributorLastName}
+                      onChange={(e) => setContributorLastName(e.target.value)}
+                      className='mt-1'
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {showCaptionField && (
+              <div className='space-y-2'>
+                <Label
+                  htmlFor='caption'
+                  className='text-sm font-medium text-gray-700'
+                >
+                  Caption (Optional)
+                </Label>
+                <Textarea
+                  id='caption'
+                  placeholder='Add a caption to describe this memory...'
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  className='resize-none'
+                  rows={3}
+                />
+              </div>
+            )}
+
+            <div className='flex gap-3'>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => {
+                  setSelectedFile(null);
+                  setCaption('');
+                  setContributorFirstName('');
+                  setContributorLastName('');
+                  if (fileInputRef.current) {
+                    fileInputRef.current.value = '';
+                  }
+                }}
+                disabled={isUploading}
+                className='flex-1'
+              >
+                Cancel
+              </Button>
+              <Button
+                type='button'
+                onClick={() => handleUpload()}
+                disabled={isUploading}
+                className='flex-1'
+              >
+                {isUploading ? 'Uploading...' : 'Upload'}
+              </Button>
+            </div>
+          </div>
+        )}
+
         {isUploading && (
           <div className='mt-2'>
             <div className='h-2 bg-gray-200 rounded'>

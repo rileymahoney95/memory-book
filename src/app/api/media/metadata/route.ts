@@ -18,7 +18,16 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { memorialId, key, mediaType, contentType, fileSize } = body;
+    const {
+      memorialId,
+      key,
+      mediaType,
+      contentType,
+      fileSize,
+      caption,
+      contributorFirstName,
+      contributorLastName,
+    } = body;
 
     const dynamo = new DynamoMediaClient();
     const record = await dynamo.createMediaRecord({
@@ -29,6 +38,9 @@ export async function POST(request: NextRequest) {
       contentType,
       fileSize,
       s3Key: key,
+      caption,
+      contributorFirstName,
+      contributorLastName,
     });
 
     return NextResponse.json(record);
