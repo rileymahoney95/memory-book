@@ -25,4 +25,7 @@ export interface MediaRecord {
   duration?: number;
   thumbnailKey?: string;
   processedKey?: string;
+
+  // Deletion tracking
+  deletedAt?: string;
 }

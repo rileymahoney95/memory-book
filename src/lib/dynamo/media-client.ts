@@ -75,8 +75,14 @@ export class DynamoMediaClient extends BaseDynamoClient {
       new QueryCommand({
         TableName: this.tableName,
         KeyConditionExpression: 'memorialId = :memorialId',
+        // Filter out both deletedAt field AND status='deleted' for comprehensive coverage
+        FilterExpression: 'attribute_not_exists(deletedAt) AND #status <> :deletedStatus',
+        ExpressionAttributeNames: {
+          '#status': 'status'
+        },
         ExpressionAttributeValues: {
           ':memorialId': memorialId,
+          ':deletedStatus': 'deleted'
         },
         Limit: limit,
         ExclusiveStartKey: lastEvaluatedKey,
@@ -156,6 +162,71 @@ export class DynamoMediaClient extends BaseDynamoClient {
         Key: { memorialId, mediaId },
       })
     );
+  }
+
+  async updateMediaStatus(
+    memorialId: string, 
+    mediaId: string, 
+    status: MediaRecord['status']
+  ): Promise<void> {
+    await this.client.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: { memorialId, mediaId },
+        UpdateExpression: 'SET #status = :status',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: { ':status': status },
+      })
+    );
+  }
+
+  async markMediaAsDeleted(
+    memorialId: string, 
+    mediaId: string
+  ): Promise<void> {
+    const deletedAt = new Date().toISOString();
+
+    try {
+      // First try the new deletedAt approach
+      try {
+        const updateCommand = new UpdateCommand({
+          TableName: this.tableName,
+          Key: { memorialId, mediaId },
+          UpdateExpression: 'SET deletedAt = :deletedAt',
+          ExpressionAttributeValues: { ':deletedAt': deletedAt },
+          ReturnValues: 'ALL_NEW'
+        });
+
+        const result = await this.client.send(updateCommand);
+        
+        // Verify the update actually worked
+        if (!result.Attributes?.deletedAt) {
+          throw new Error('DynamoDB update succeeded but deletedAt field was not set');
+        }
+
+        return; // Success with deletedAt approach
+
+      } catch (deletedAtError) {
+        // Fallback to status approach (which we know works)
+        const fallbackCommand = new UpdateCommand({
+          TableName: this.tableName,
+          Key: { memorialId, mediaId },
+          UpdateExpression: 'SET #status = :status, deletedAt = :deletedAt',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: { 
+            ':status': 'deleted', 
+            ':deletedAt': deletedAt 
+          },
+          ReturnValues: 'ALL_NEW'
+        });
+
+        await this.client.send(fallbackCommand);
+      }
+
+    } catch (error) {
+      console.error('Error marking media as deleted:', error);
+      throw error;
+    }
   }
 
   async getMediaByUploader(uploadedByUserId: string) {

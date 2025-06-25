@@ -5,6 +5,7 @@ import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { DeleteConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { useRouter } from 'next/navigation';
 
 interface Memory {
@@ -34,6 +35,7 @@ interface ThemedMemoryWallProps {
   memorialId: string;
   hasMore: boolean;
   initialLastKey?: any;
+  isOwner: boolean;
 }
 
 export default function ThemedMemoryWall({
@@ -41,6 +43,7 @@ export default function ThemedMemoryWall({
   memorialId,
   hasMore: initialHasMore,
   initialLastKey,
+  isOwner,
 }: ThemedMemoryWallProps) {
   const router = useRouter();
   const convertMediaRecordToMemory = (record: MediaRecord): Memory => {
@@ -99,6 +102,9 @@ export default function ThemedMemoryWall({
   const [activeFilter, setActiveFilter] = useState<
     'All' | 'Photos' | 'Videos' | 'Stories' | 'Audio'
   >('All');
+  const [deletingMemories, setDeletingMemories] = useState<Set<string>>(new Set());
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [memoryToDelete, setMemoryToDelete] = useState<Memory | null>(null);
 
   const observer = useRef<IntersectionObserver | null>(null);
   const lastItemRef = useRef<HTMLDivElement | null>(null);
@@ -367,6 +373,55 @@ export default function ThemedMemoryWall({
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
+  const openDeleteDialog = (memory: Memory) => {
+    if (!isOwner) return;
+    setMemoryToDelete(memory);
+    setDeleteDialogOpen(true);
+  };
+
+  const closeDeleteDialog = () => {
+    setDeleteDialogOpen(false);
+    setMemoryToDelete(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!memoryToDelete) return;
+
+    setDeletingMemories(prev => new Set([...prev, memoryToDelete.id]));
+    
+    try {
+      // URL encode the media ID to handle special characters like #
+      const encodedMediaId = encodeURIComponent(memoryToDelete.id);
+      const deleteUrl = `/api/media/${memorialId}/${encodedMediaId}/delete`;
+
+      const response = await fetch(deleteUrl, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to delete memory');
+      }
+
+      // Remove the memory from the local state
+      setMemories(prev => prev.filter(m => m.id !== memoryToDelete.id));
+      
+      closeDeleteDialog();
+    } catch (error) {
+      console.error('Error deleting memory:', error);
+      alert(error instanceof Error ? error.message : 'Failed to delete memory. Please try again.');
+    } finally {
+      setDeletingMemories(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(memoryToDelete.id);
+        return newSet;
+      });
+    }
+  };
+
   const renderMemoryCard = (memory: Memory, index: number) => {
     const isLastItem = index === filteredMemories.length - 1;
 
@@ -503,6 +558,32 @@ export default function ThemedMemoryWall({
               {getMemoryTypeIcon(memory.type)}
             </div>
           </div>
+
+          {/* Delete Button (Owner Only) */}
+          {isOwner && (
+            <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity'>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openDeleteDialog(memory);
+                }}
+                disabled={deletingMemories.has(memory.id)}
+                className='bg-red-500 hover:bg-red-600 text-white rounded-full p-1.5 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed'
+                title='Delete memory'
+              >
+                {deletingMemories.has(memory.id) ? (
+                  <svg className='w-4 h-4 animate-spin' fill='none' viewBox='0 0 24 24'>
+                    <circle className='opacity-25' cx='12' cy='12' r='10' stroke='currentColor' strokeWidth='4'></circle>
+                    <path className='opacity-75' fill='currentColor' d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'></path>
+                  </svg>
+                ) : (
+                  <svg className='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
+                    <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16' />
+                  </svg>
+                )}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Card Content */}
@@ -949,6 +1030,16 @@ export default function ThemedMemoryWall({
             </div>,
             document.body
           )}
+
+        {/* Delete Confirmation Dialog */}
+        <DeleteConfirmationDialog
+          isOpen={deleteDialogOpen}
+          onClose={closeDeleteDialog}
+          onConfirm={confirmDelete}
+          itemName={memoryToDelete?.caption || memoryToDelete?.originalFileName}
+          itemType='memory'
+          isLoading={memoryToDelete ? deletingMemories.has(memoryToDelete.id) : false}
+        />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
+import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { createLoginRedirectUrl } from '@/lib/auth-utils';
 import ThemedMemoryWall from './themed-memory-wall';
 
@@ -22,6 +23,22 @@ export default async function MemoryWallPage({
     redirect(createLoginRedirectUrl(currentUrl));
   }
 
+  // Get memorial to check ownership
+  const memorialsClient = new DynamoMemorialsClient();
+  const memorial = await memorialsClient.getMemorial(memorialId);
+  
+  if (!memorial) {
+    return (
+      <div className='text-center py-16'>
+        <h1 className='text-2xl font-bold mb-4'>Memorial Not Found</h1>
+        <p>The requested memorial could not be found.</p>
+      </div>
+    );
+  }
+
+  // Check if user is the memorial owner
+  const isOwner = session.user.id === memorial.ownerUserId;
+
   const dynamoClient = new DynamoMediaClient();
   const response = await dynamoClient.getMediaByMemorial(
     memorialId,
@@ -37,6 +54,7 @@ export default async function MemoryWallPage({
       memorialId={memorialId}
       hasMore={hasMore}
       initialLastKey={initialLastKey}
+      isOwner={isOwner}
     />
   );
 }
