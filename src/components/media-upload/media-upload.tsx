@@ -17,6 +17,7 @@ interface MediaUploadProps {
   memorialId: string;
   onUploadComplete?: (metadata: {
     key: string;
+    uuid: string;
     mediaType: MediaType;
     contentType: string;
   }) => void;
@@ -150,7 +151,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
           throw new Error('Failed to get upload URL');
         }
 
-        const { url, fields, key } = await response.json();
+        const { url, fields, key, uuid } = await response.json();
 
         // Create form data for S3 upload
         const formData = new FormData();
@@ -199,6 +200,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
               await metadataResponse.json();
               onUploadComplete?.({
                 key,
+                uuid,
                 mediaType,
                 contentType: fileToUpload.type,
               });

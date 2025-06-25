@@ -268,7 +268,7 @@ export function EditableMemorialPage({
               <div className='grid grid-cols-1 sm:grid-cols-3 gap-4'>
                 {recentMedia.map((item) => (
                   <div
-                    key={item.mediaId}
+                    key={item.uuid}
                     className='aspect-square relative rounded overflow-hidden border border-gray-200'
                   >
                     {item.mediaType === 'image' ? (

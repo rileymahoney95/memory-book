@@ -45,7 +45,7 @@ export default function MediaGalleryClient({
     if (!selectedMedia) return;
 
     const currentIndex = items.findIndex(
-      (item) => item.mediaId === selectedMedia.mediaId
+      (item) => item.uuid === selectedMedia.uuid
     );
     if (currentIndex === -1) return;
 
@@ -77,9 +77,9 @@ export default function MediaGalleryClient({
       const data = await response.json();
 
       // Deduplicate items to prevent duplicate keys
-      const existingMediaIds = new Set(items.map((item) => item.mediaId));
+      const existingUuids = new Set(items.map((item) => item.uuid));
       const newItems = data.items.filter(
-        (item: any) => !existingMediaIds.has(item.mediaId)
+        (item: any) => !existingUuids.has(item.uuid)
       );
 
       setItems((prevItems) => [...prevItems, ...newItems]);
@@ -206,7 +206,7 @@ export default function MediaGalleryClient({
 
           return (
             <div
-              key={item.mediaId}
+              key={item.uuid}
               ref={isLastItem ? lastItemRef : null}
               className='aspect-video relative rounded-lg overflow-hidden cursor-pointer transform transition-transform hover:scale-[1.02] shadow-sm hover:shadow-md border border-gray-200'
               onClick={() => handleMediaClick(item)}

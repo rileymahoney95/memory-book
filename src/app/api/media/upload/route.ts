@@ -133,13 +133,17 @@ export async function POST(request: NextRequest) {
       `Media upload: ${mediaType} file (${Math.round(fileSize / 1024)}KB)`
     );
 
+    // Generate UUID for this media upload
+    const uuid = crypto.randomUUID();
+
     // Generate presigned URL
     const presignedData = await s3Storage.createUploadPresignedPost(
       memorialId,
       userId,
       mediaType,
       filename,
-      contentType
+      contentType,
+      uuid
     );
 
     mediaLogger.info(
@@ -169,6 +173,7 @@ export async function POST(request: NextRequest) {
       url: presignedData.url,
       fields: presignedData.fields,
       key: presignedData.key,
+      uuid: uuid,
     });
 
     return setCorsHeaders(response, origin);

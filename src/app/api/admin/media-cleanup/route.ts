@@ -48,10 +48,10 @@ export async function POST(request: NextRequest) {
       } catch (error: any) {
         if (error?.name === 'NoSuchKey' || error?.Code === 'NoSuchKey') {
           orphanedRecords.push({
-            mediaId: record.mediaId,
+            uuid: record.uuid,
             s3Key: record.s3Key,
             originalFileName: record.originalFileName,
-            uploadedAt: record.uploadedAt,
+            createdAt: record.createdAt,
           });
         } else {
           // Other S3 errors - might be temporary
