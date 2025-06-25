@@ -63,9 +63,27 @@ const shortTextSchema = z
 
 const urlSchema = z
   .string()
-  .url('Must be a valid URL')
-  .max(2000, 'URL must be 2000 characters or less')
-  .optional();
+  .optional()
+  .transform((val) => {
+    // Convert empty strings to undefined to make validation truly optional
+    if (!val || val.trim() === '') return undefined;
+    return val.trim();
+  })
+  .refine((val) => {
+    // Only validate URL format if a value is provided
+    if (!val) return true;
+    try {
+      new URL(val);
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'Must be a valid URL')
+  .refine((val) => {
+    // Check length only if value exists
+    if (!val) return true;
+    return val.length <= 2000;
+  }, 'URL must be 2000 characters or less');
 
 const slugSchema = z
   .string()

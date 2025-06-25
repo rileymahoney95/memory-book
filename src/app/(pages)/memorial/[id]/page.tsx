@@ -3,8 +3,7 @@ import { authOptions } from '@/lib/auth';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import Link from 'next/link';
-import Image from 'next/image';
-import { formatDate } from '@/lib/utils/date-formatter';
+import { EditableMemorialPage } from '@/components/memorial/editable-memorial-page';
 
 export default async function MemorialPage({
   params,
@@ -80,184 +79,12 @@ export default async function MemorialPage({
         </div>
       )}
 
-      {/* Memorial Content */}
-      <div className='grid grid-cols-1 md:grid-cols-3 gap-8'>
-        {/* Left Column - Bio and Media */}
-        <div className='md:col-span-2'>
-          {/* About Section */}
-          <div className='bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-100'>
-            <h2 className='text-xl font-semibold mb-4'>About</h2>
-            <div className='prose max-w-none'>
-              {memorial.shortBio ? (
-                <p>{memorial.shortBio}</p>
-              ) : (
-                <p className='text-gray-500 italic'>No biography provided.</p>
-              )}
-            </div>
-          </div>
-
-          {/* Recent Media */}
-          {recentMedia.length > 0 && (
-            <div className='bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-100'>
-              <div className='flex justify-between items-center mb-4'>
-                <h2 className='text-xl font-semibold'>Recent Memories</h2>
-                <Link
-                  href={`/memorial/${memorial.memorialId}/memories`}
-                  className='text-blue-600 hover:text-blue-800 text-sm'
-                >
-                  View All
-                </Link>
-              </div>
-              <div className='grid grid-cols-1 sm:grid-cols-3 gap-4'>
-                {recentMedia.map((item) => (
-                  <div
-                    key={item.mediaId}
-                    className='aspect-square relative rounded overflow-hidden border border-gray-200'
-                  >
-                    {item.mediaType === 'image' ? (
-                      <Image
-                        src={
-                          `/api/media/${item.s3Key}` || '/placeholder-image.jpg'
-                        }
-                        alt={item.caption || 'Memory image'}
-                        fill
-                        className='object-cover'
-                        sizes='(max-width: 768px) 100vw, (max-width: 1200px) 33vw, 256px'
-                      />
-                    ) : (
-                      <div className='bg-gray-200 h-full flex items-center justify-center'>
-                        <span className='text-gray-500'>Video</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Obituary Section */}
-          {memorial.obituary && (
-            <div className='bg-white rounded-lg shadow-sm p-6 border border-gray-100'>
-              <h2 className='text-xl font-semibold mb-4'>Obituary</h2>
-              <div className='prose max-w-none'>
-                {memorial.obituary.split('\n').map((paragraph, index) => (
-                  <p key={index} className='mb-4'>
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Right Column - Details and Service Info */}
-        <div>
-          {/* Memorial Details */}
-          <div className='bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-100'>
-            <h2 className='text-xl font-semibold mb-4'>Memorial Details</h2>
-
-            <div className='space-y-4'>
-              {memorial.memorialType && (
-                <div>
-                  <h3 className='text-sm font-medium text-gray-500'>Type</h3>
-                  <p className='capitalize'>{memorial.memorialType}</p>
-                </div>
-              )}
-
-              {memorial.serviceDate && (
-                <div>
-                  <h3 className='text-sm font-medium text-gray-500'>
-                    Service Date
-                  </h3>
-                  <p>{formatDate(memorial.serviceDate)}</p>
-                </div>
-              )}
-
-              {memorial.location && (
-                <div>
-                  <h3 className='text-sm font-medium text-gray-500'>
-                    Location
-                  </h3>
-                  <p>{memorial.location}</p>
-                </div>
-              )}
-
-              {memorial.serviceUrl && (
-                <div>
-                  <h3 className='text-sm font-medium text-gray-500'>
-                    Service URL
-                  </h3>
-                  <a
-                    href={memorial.serviceUrl}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    className='text-blue-600 hover:underline'
-                  >
-                    View Service
-                  </a>
-                </div>
-              )}
-
-              {isOwner && (
-                <div className='pt-4 border-t border-gray-200'>
-                  <h3 className='text-sm font-medium text-gray-500 mb-2'>
-                    Memorial Status
-                  </h3>
-                  <div className='flex items-center'>
-                    <span
-                      className={`
-                        inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
-                        ${
-                          memorial.paymentInfo?.paymentStatus === 'paid'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-yellow-100 text-yellow-800'
-                        }
-                      `}
-                    >
-                      {memorial.paymentInfo?.paymentStatus === 'paid'
-                        ? 'Active'
-                        : 'Pending Payment'}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Service Information */}
-          {memorial.serviceCaption && (
-            <div className='bg-white rounded-lg shadow-sm p-6 border border-gray-100'>
-              <h2 className='text-xl font-semibold mb-4'>
-                Service Information
-              </h2>
-
-              <div className='mb-4'>
-                <p className='italic text-gray-700'>
-                  {memorial.serviceCaption}
-                </p>
-              </div>
-
-              {memorial.serviceDate && (
-                <div className='mb-2'>
-                  <h3 className='text-sm font-medium text-gray-500'>
-                    Date & Time
-                  </h3>
-                  <p>{formatDate(memorial.serviceDate)}</p>
-                </div>
-              )}
-
-              {memorial.location && (
-                <div className='mb-2'>
-                  <h3 className='text-sm font-medium text-gray-500'>
-                    Location
-                  </h3>
-                  <p>{memorial.location}</p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+      <EditableMemorialPage
+        memorial={memorial}
+        recentMedia={recentMedia}
+        isOwner={isOwner}
+        paymentSuccessful={paymentSuccessful}
+      />
     </>
   );
 }
