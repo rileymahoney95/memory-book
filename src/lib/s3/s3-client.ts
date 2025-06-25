@@ -34,11 +34,12 @@ export class S3MediaStorage {
     memorialId: string,
     userId: string,
     mediaType: MediaType,
-    filename: string
+    filename: string,
+    uuid?: string
   ): string {
-    // Format: memorials/{memorialId}/users/{userId}/{mediaType}/{timestamp}-{filename}
-    const timestamp = Date.now();
-    return `memorials/${memorialId}/users/${userId}/${mediaType}/${timestamp}-${filename}`;
+    // Format: memorials/{memorialId}/media/{uuid}-{filename}
+    const mediaUuid = uuid || crypto.randomUUID();
+    return `memorials/${memorialId}/media/${mediaUuid}-${filename}`;
   }
 
   private generateProcessedKey(originalKey: string): string {
@@ -82,9 +83,10 @@ export class S3MediaStorage {
     userId: string,
     mediaType: MediaType,
     filename: string,
-    contentType: string
+    contentType: string,
+    uuid?: string
   ) {
-    const key = this.generateKey(memorialId, userId, mediaType, filename);
+    const key = this.generateKey(memorialId, userId, mediaType, filename, uuid);
 
     mediaLogger.info(
       {

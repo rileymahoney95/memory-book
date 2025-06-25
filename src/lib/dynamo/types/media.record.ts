@@ -1,9 +1,10 @@
 export interface MediaRecord {
-  // Primary Key
+  // Primary Key (DynamoDB: memorialId + mediaId)
   memorialId: string;
-  mediaId: string;
+  mediaId: string; // DynamoDB sort key (same as uuid)
+  uuid: string; // Application identifier
 
-  // Attributes
+  // Core Attributes
   contentType: string;
   fileSize: number;
   mediaType: string;
@@ -12,12 +13,19 @@ export interface MediaRecord {
   s3Key: string;
   status: 'public' | 'private' | 'deleted';
   caption?: string;
-  uploadedAt: string;
   uploadedByUserId: string;
 
   // Contributor information
   contributorFirstName?: string;
   contributorLastName?: string;
+
+  // Timestamps
+  createdAt: string;
+  updatedAt: string;
+
+  // Versioning and organization
+  version: number;
+  tags?: string[];
 
   // Optional metadata
   width?: number;
@@ -25,6 +33,7 @@ export interface MediaRecord {
   duration?: number;
   thumbnailKey?: string;
   processedKey?: string;
+  metadata?: Record<string, any>;
 
   // Deletion tracking
   deletedAt?: string;

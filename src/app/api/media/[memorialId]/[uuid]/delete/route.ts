@@ -6,11 +6,11 @@ import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: Promise<{ memorialId: string; mediaId: string }> }
+  { params }: { params: Promise<{ memorialId: string; uuid: string }> }
 ) {
   try {
     const resolvedParams = await params;
-    const { memorialId, mediaId } = resolvedParams;
+    const { memorialId, uuid } = resolvedParams;
 
     // Verify authentication
     const session = await getServerSession(authOptions);
@@ -28,9 +28,9 @@ export async function DELETE(
 
     if (memorial.ownerUserId !== session.user.id) {
       console.warn('Unauthorized media deletion attempt', {
-        endpoint: '/api/media/[memorialId]/[mediaId]/delete',
+        endpoint: '/api/media/[memorialId]/[uuid]/delete',
         memorialId,
-        mediaId,
+        uuid,
         userId: session.user.id,
         actualOwner: memorial.ownerUserId,
       });
@@ -43,7 +43,7 @@ export async function DELETE(
 
     // Check if media exists
     const mediaClient = new DynamoMediaClient();
-    const mediaRecord = await mediaClient.getMedia(memorialId, mediaId);
+    const mediaRecord = await mediaClient.getMedia(memorialId, uuid);
     
     if (!mediaRecord) {
       return NextResponse.json({ error: 'Media not found' }, { status: 404 });
@@ -55,7 +55,7 @@ export async function DELETE(
     }
 
     // Soft delete the media by setting deletedAt timestamp
-    await mediaClient.markMediaAsDeleted(memorialId, mediaId);
+    await mediaClient.markMediaAsDeleted(memorialId, uuid);
 
     return NextResponse.json({ 
       success: true, 

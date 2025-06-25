@@ -28,12 +28,13 @@ export class DynamoMediaClient extends BaseDynamoClient {
     contributorFirstName?: string;
     contributorLastName?: string;
   }): Promise<MediaRecord> {
-    const timestamp = Date.now();
-    const mediaId = `MEDIA#${timestamp}#${data.filename}`;
+    const uuid = crypto.randomUUID();
+    const now = new Date().toISOString();
 
     const record: MediaRecord = {
       memorialId: data.memorialId,
-      mediaId,
+      mediaId: uuid, // DynamoDB sort key
+      uuid, // Application identifier (same value as mediaId)
       status: 'public',
       s3Key: data.s3Key,
       contentType: data.contentType,
@@ -42,7 +43,9 @@ export class DynamoMediaClient extends BaseDynamoClient {
       originalFileName: data.filename,
       processingStatus: 'pending',
       uploadedByUserId: data.userId,
-      uploadedAt: new Date(timestamp).toISOString(),
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
       ...(data.caption && { caption: data.caption }),
       ...(data.contributorFirstName && {
         contributorFirstName: data.contributorFirstName,
@@ -75,7 +78,6 @@ export class DynamoMediaClient extends BaseDynamoClient {
       new QueryCommand({
         TableName: this.tableName,
         KeyConditionExpression: 'memorialId = :memorialId',
-        // Filter out both deletedAt field AND status='deleted' for comprehensive coverage
         FilterExpression: 'attribute_not_exists(deletedAt) AND #status <> :deletedStatus',
         ExpressionAttributeNames: {
           '#status': 'status'
@@ -86,7 +88,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
         },
         Limit: limit,
         ExclusiveStartKey: lastEvaluatedKey,
-        ScanIndexForward: false, // newest first
+        ScanIndexForward: false,
       })
     );
 
@@ -98,7 +100,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
 
   async updateProcessingStatus(
     memorialId: string,
-    mediaId: string,
+    uuid: string,
     status: MediaRecord['processingStatus'],
     metadata?: {
       width?: number;
@@ -108,9 +110,15 @@ export class DynamoMediaClient extends BaseDynamoClient {
       processedKey?: string;
     }
   ) {
-    const updateExpressions = ['SET processingStatus = :status'];
+    const updateExpressions = ['SET processingStatus = :status', 'updatedAt = :updatedAt', '#version = #version + :incr'];
     const expressionValues: Record<string, any> = {
       ':status': status,
+      ':updatedAt': new Date().toISOString(),
+      ':incr': 1,
+    };
+
+    const expressionNames: Record<string, string> = {
+      '#version': 'version'
     };
 
     if (metadata) {
@@ -118,6 +126,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
         if (value !== undefined) {
           updateExpressions.push(`#${key} = :${key}`);
           expressionValues[`:${key}`] = value;
+          expressionNames[`#${key}`] = key;
         }
       });
     }
@@ -127,102 +136,91 @@ export class DynamoMediaClient extends BaseDynamoClient {
         TableName: this.tableName,
         Key: {
           memorialId,
-          mediaId,
+          mediaId: uuid,
         },
         UpdateExpression: updateExpressions.join(', '),
         ExpressionAttributeValues: expressionValues,
-        ExpressionAttributeNames: metadata
-          ? Object.keys(metadata).reduce(
-              (acc, key) => ({ ...acc, [`#${key}`]: key }),
-              {}
-            )
-          : undefined,
+        ExpressionAttributeNames: expressionNames,
       })
     );
   }
 
   async getMedia(
     memorialId: string,
-    mediaId: string
+    uuid: string
   ): Promise<MediaRecord | null> {
     const response = await this.client.send(
       new GetCommand({
         TableName: this.tableName,
-        Key: { memorialId, mediaId },
+        Key: { memorialId, mediaId: uuid },
       })
     );
 
     return (response.Item as MediaRecord) || null;
   }
 
-  async deleteMedia(memorialId: string, mediaId: string): Promise<void> {
+  async getMediaByUuid(memorialId: string, uuid: string): Promise<MediaRecord | null> {
+    // Since uuid === mediaId in our schema, we can query directly
+    return this.getMedia(memorialId, uuid);
+  }
+
+  async deleteMedia(memorialId: string, uuid: string): Promise<void> {
     await this.client.send(
       new DeleteCommand({
         TableName: this.tableName,
-        Key: { memorialId, mediaId },
+        Key: { memorialId, mediaId: uuid },
       })
     );
   }
 
   async updateMediaStatus(
     memorialId: string, 
-    mediaId: string, 
+    uuid: string, 
     status: MediaRecord['status']
   ): Promise<void> {
     await this.client.send(
       new UpdateCommand({
         TableName: this.tableName,
-        Key: { memorialId, mediaId },
-        UpdateExpression: 'SET #status = :status',
-        ExpressionAttributeNames: { '#status': 'status' },
-        ExpressionAttributeValues: { ':status': status },
+        Key: { memorialId, mediaId: uuid },
+        UpdateExpression: 'SET #status = :status, updatedAt = :updatedAt, #version = #version + :incr',
+        ExpressionAttributeNames: { 
+          '#status': 'status',
+          '#version': 'version'
+        },
+        ExpressionAttributeValues: { 
+          ':status': status,
+          ':updatedAt': new Date().toISOString(),
+          ':incr': 1
+        },
       })
     );
   }
 
   async markMediaAsDeleted(
     memorialId: string, 
-    mediaId: string
+    uuid: string
   ): Promise<void> {
     const deletedAt = new Date().toISOString();
 
     try {
-      // First try the new deletedAt approach
-      try {
-        const updateCommand = new UpdateCommand({
-          TableName: this.tableName,
-          Key: { memorialId, mediaId },
-          UpdateExpression: 'SET deletedAt = :deletedAt',
-          ExpressionAttributeValues: { ':deletedAt': deletedAt },
-          ReturnValues: 'ALL_NEW'
-        });
+      const updateCommand = new UpdateCommand({
+        TableName: this.tableName,
+        Key: { memorialId, mediaId: uuid },
+        UpdateExpression: 'SET deletedAt = :deletedAt, #status = :status, updatedAt = :updatedAt, #version = #version + :incr',
+        ExpressionAttributeNames: { 
+          '#status': 'status',
+          '#version': 'version'
+        },
+        ExpressionAttributeValues: { 
+          ':deletedAt': deletedAt,
+          ':status': 'deleted',
+          ':updatedAt': deletedAt,
+          ':incr': 1
+        },
+        ReturnValues: 'ALL_NEW'
+      });
 
-        const result = await this.client.send(updateCommand);
-        
-        // Verify the update actually worked
-        if (!result.Attributes?.deletedAt) {
-          throw new Error('DynamoDB update succeeded but deletedAt field was not set');
-        }
-
-        return; // Success with deletedAt approach
-
-      } catch (deletedAtError) {
-        // Fallback to status approach (which we know works)
-        const fallbackCommand = new UpdateCommand({
-          TableName: this.tableName,
-          Key: { memorialId, mediaId },
-          UpdateExpression: 'SET #status = :status, deletedAt = :deletedAt',
-          ExpressionAttributeNames: { '#status': 'status' },
-          ExpressionAttributeValues: { 
-            ':status': 'deleted', 
-            ':deletedAt': deletedAt 
-          },
-          ReturnValues: 'ALL_NEW'
-        });
-
-        await this.client.send(fallbackCommand);
-      }
-
+      await this.client.send(updateCommand);
     } catch (error) {
       console.error('Error marking media as deleted:', error);
       throw error;

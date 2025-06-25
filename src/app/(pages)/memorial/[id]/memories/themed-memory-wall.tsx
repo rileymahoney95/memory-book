@@ -64,14 +64,14 @@ export default function ThemedMemoryWall({
     };
 
     return {
-      id: record.mediaId,
+      id: record.uuid,
       type: record.mediaType as 'image' | 'video' | 'audio' | 'text',
       caption: record.caption,
       author: {
         name: getContributorName(),
         relationship: 'Family',
       },
-      date: new Date(record.uploadedAt).toLocaleDateString('en-US', {
+      date: new Date(record.createdAt).toLocaleDateString('en-US', {
         month: 'numeric',
         day: 'numeric',
         year: 'numeric',
@@ -390,9 +390,8 @@ export default function ThemedMemoryWall({
     setDeletingMemories(prev => new Set([...prev, memoryToDelete.id]));
     
     try {
-      // URL encode the media ID to handle special characters like #
-      const encodedMediaId = encodeURIComponent(memoryToDelete.id);
-      const deleteUrl = `/api/media/${memorialId}/${encodedMediaId}/delete`;
+      // Use UUID-based delete URL
+      const deleteUrl = `/api/media/${memorialId}/${memoryToDelete.id}/delete`;
 
       const response = await fetch(deleteUrl, {
         method: 'DELETE',
