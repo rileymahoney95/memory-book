@@ -88,7 +88,7 @@ export class S3MediaStorage {
   ) {
     const key = this.generateKey(memorialId, userId, mediaType, filename, uuid);
 
-    mediaLogger.info(
+    mediaLogger.debug(
       {
         action: 's3_presigned_post_create',
         memorialId,
@@ -115,7 +115,7 @@ export class S3MediaStorage {
         Expires: 3600, // 1 hour
       });
 
-      mediaLogger.info(
+      mediaLogger.debug(
         {
           action: 's3_presigned_post_success',
           memorialId,
@@ -148,7 +148,7 @@ export class S3MediaStorage {
     memorialId: string,
     params: PaginationParams
   ): Promise<MediaListResponse> {
-    mediaLogger.debug(
+    mediaLogger.info(
       {
         action: 's3_list_media',
         memorialId,
@@ -264,7 +264,7 @@ export class S3MediaStorage {
     userId: string,
     params: PaginationParams
   ): Promise<MediaListResponse> {
-    mediaLogger.debug(
+    mediaLogger.info(
       {
         action: 's3_list_user_media',
         memorialId,
@@ -563,7 +563,7 @@ export class S3MediaStorage {
   async getMemorialPhotos(
     memorialId: string
   ): Promise<{ mainPhoto?: string; coverPhotos: string[] }> {
-    mediaLogger.debug(
+    mediaLogger.info(
       {
         action: 's3_get_memorial_photos',
         memorialId,
@@ -637,27 +637,55 @@ export class S3MediaStorage {
   }
 
   /**
-   * TODO: CloudFront Migration - Replace this method
-   *
-   * This method will be replaced when migrating to CloudFront:
-   *
-   * getPublicUrl(key: string): string {
-   *   if (process.env.CLOUDFRONT_DOMAIN) {
-   *     return `https://${process.env.CLOUDFRONT_DOMAIN}/${key}`;
-   *   }
-   *   // Fallback for development
-   *   return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
-   * }
-   *
-   * For private content, use CloudFront signed URLs:
-   * getSignedCloudFrontUrl(key: string, expiresIn: number): string {
-   *   // Implementation using CloudFront SDK
-   * }
+   * DEPRECATED: Legacy direct S3 URL method
+   * Use getCloudFrontUrl() instead for better performance and caching
    */
   getPublicUrl(key: string): string {
-    // TODO: Remove this method after CloudFront migration
-    // For now, return the direct S3 URL (this won't work for private buckets)
+    // Legacy method - kept for backward compatibility
+    // Use getCloudFrontUrl() for new implementations
     return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+  }
+
+  /**
+   * CloudFront URL Generation Methods
+   * These replace direct S3 URLs with CloudFront distribution URLs
+   */
+
+  /**
+   * Get CloudFront URL for public media content
+   * Replaces direct S3 URLs and presigned URLs for public content
+   */
+  getCloudFrontUrl(key: string): string {
+    const cloudFrontDomain = process.env.CLOUDFRONT_DOMAIN;
+
+    if (cloudFrontDomain) {
+      return `https://${cloudFrontDomain}/${key}`;
+    }
+
+    // Fallback to direct S3 URL for development
+    return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+  }
+
+  /**
+   * Get CloudFront URL with cache busting for updated content
+   * Use this when content might have been updated
+   */
+  getCloudFrontUrlWithCacheBust(key: string, version?: string): string {
+    const cloudFrontDomain = process.env.CLOUDFRONT_DOMAIN;
+    const cacheBuster = version || Date.now().toString();
+
+    if (cloudFrontDomain) {
+      return `https://${cloudFrontDomain}/${key}?v=${cacheBuster}`;
+    }
+
+    return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}?v=${cacheBuster}`;
+  }
+
+  /**
+   * Check if CloudFront is configured and available
+   */
+  isCloudFrontAvailable(): boolean {
+    return !!process.env.CLOUDFRONT_DOMAIN;
   }
 
   /**
@@ -666,7 +694,7 @@ export class S3MediaStorage {
    * TODO: Remove this when S3 bucket policy is fixed for presigned URLs
    */
   async getObjectDirect(key: string) {
-    mediaLogger.debug(
+    mediaLogger.info(
       {
         action: 's3_direct_object_get',
         key,

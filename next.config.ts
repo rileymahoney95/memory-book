@@ -9,6 +9,12 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: '<CLOUDFRONT_DOMAIN>',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
   serverExternalPackages: [

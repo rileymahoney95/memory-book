@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { createPortal } from 'react-dom';
+import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
 
 interface MediaGalleryClientProps {
   initialItems: MediaRecord[];
@@ -135,19 +136,21 @@ export default function MediaGalleryClient({
     };
   }, [isModalOpen, selectedMedia]);
 
+  // Using imported CloudFront utility
+
   // Helper function to get the appropriate media source
   const getMediaSource = (media: MediaRecord, useProcessed = true) => {
     if (
       media.mediaType === 'image' ||
       (useProcessed && media.processingStatus === 'completed')
     ) {
-      return `/api/media/${
-        useProcessed && media.processingStatus === 'completed'
+      return getCloudFrontUrl(
+        useProcessed && media.processingStatus === 'completed' && media.processedKey
           ? media.processedKey
           : media.s3Key
-      }`;
+      );
     }
-    return `/api/media/${media.s3Key}`;
+    return getCloudFrontUrl(media.s3Key);
   };
 
   // Helper function to get thumbnail for a media item
@@ -158,7 +161,7 @@ export default function MediaGalleryClient({
 
     // Use the thumbnail for videos if available
     if (media.thumbnailKey) {
-      return `/api/media/${media.thumbnailKey}`;
+      return getCloudFrontUrl(media.thumbnailKey);
     }
 
     // Fallback to an inline SVG video placeholder

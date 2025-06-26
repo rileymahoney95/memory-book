@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { useRouter } from 'next/navigation';
+import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
 
 interface Memory {
   id: string;
@@ -243,16 +244,18 @@ export default function ThemedMemoryWall({
     };
   }, [isModalOpen, selectedMemory]);
 
+  // Using imported CloudFront utility
+
   const getMediaSource = (memory: Memory, useProcessed = true) => {
     if (
       memory.type === 'image' ||
       (useProcessed && memory.processingStatus === 'completed')
     ) {
-      return `/api/media/${
+      return getCloudFrontUrl(
         useProcessed && memory.processedKey ? memory.processedKey : memory.s3Key
-      }`;
+      );
     }
-    return `/api/media/${memory.s3Key}`;
+    return getCloudFrontUrl(memory.s3Key);
   };
 
   const getThumbnailSource = (memory: Memory) => {
@@ -261,7 +264,7 @@ export default function ThemedMemoryWall({
     }
 
     if (memory.thumbnailKey) {
-      return `/api/media/${memory.thumbnailKey}`;
+      return getCloudFrontUrl(memory.thumbnailKey);
     }
 
     return getVideoPlaceholderDataUrl();
