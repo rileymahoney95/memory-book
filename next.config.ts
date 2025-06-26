@@ -9,6 +9,12 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'd1sppqaxqrfwy.cloudfront.net',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
   serverExternalPackages: [

@@ -2,6 +2,7 @@ import MemorialNav from '@/components/navigation/memorial-nav';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import Image from 'next/image';
 import { formatDate } from '@/lib/utils/date-formatter';
+import { getServerCloudFrontUrl } from '@/lib/cloudfront-utils';
 
 export default async function MemorialLayout({
   children,
@@ -20,13 +21,12 @@ export default async function MemorialLayout({
     return <div className='min-h-screen bg-gray-50'>{children}</div>;
   }
 
-  // Use S3 keys instead of stored presigned URLs
-  // This routes through our caching system and survives credential rotation
+  // Use CloudFront URLs for memorial photos
   const coverPhotoKey = memorial.coverPhotoKeys?.[0];
-  const coverPhoto = coverPhotoKey ? `/api/media/${coverPhotoKey}` : null;
+  const coverPhoto = coverPhotoKey ? getServerCloudFrontUrl(coverPhotoKey) : null;
 
   const mainPhotoKey = memorial.memorialPhotoKey;
-  const mainPhoto = mainPhotoKey ? `/api/media/${mainPhotoKey}` : null;
+  const mainPhoto = mainPhotoKey ? getServerCloudFrontUrl(mainPhotoKey) : null;
 
   const heroStyle = coverPhoto
     ? { backgroundImage: `url('${coverPhoto}')` }

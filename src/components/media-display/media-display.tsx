@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
+import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
 
 interface MediaDisplayProps {
   metadata: MediaRecord;
@@ -9,23 +10,27 @@ interface MediaDisplayProps {
   className?: string;
 }
 
+// Using imported CloudFront utility
+
 export default function MediaDisplay({
   metadata,
   priority = false,
   className = '',
 }: MediaDisplayProps) {
-  const imageUrl = `/api/media/${
-    metadata.processingStatus === 'completed'
+  // Use CloudFront URLs instead of API routes
+  const imageUrl = getCloudFrontUrl(
+    metadata.processingStatus === 'completed' && metadata.processedKey
       ? metadata.processedKey
       : metadata.s3Key
-  }`;
+  );
+  
   const thumbnailUrl = metadata.thumbnailKey
-    ? `/api/media/${metadata.thumbnailKey}`
+    ? getCloudFrontUrl(metadata.thumbnailKey)
     : undefined;
 
-  // Custom loader to handle our API route
-  const imageLoader = ({ src, width }: { src: string; width: number }) => {
-    return `${src}?w=${width}`;
+  // Remove custom loader since CloudFront handles optimization
+  const imageLoader = ({ src }: { src: string }) => {
+    return src; // CloudFront handles caching and optimization
   };
 
   if (metadata.mediaType === 'image') {
@@ -33,7 +38,7 @@ export default function MediaDisplay({
       <div className={`relative ${className}`}>
         <Image
           loader={imageLoader}
-          unoptimized // Disable Next.js image optimization since we're using S3
+          unoptimized={false} // Enable optimization with CloudFront
           src={imageUrl}
           alt={metadata.originalFileName}
           fill
@@ -56,7 +61,7 @@ export default function MediaDisplay({
         {thumbnailUrl ? (
           <Image
             loader={imageLoader}
-            unoptimized // Disable Next.js image optimization
+            unoptimized={false}
             src={thumbnailUrl}
             alt={metadata.originalFileName}
             fill

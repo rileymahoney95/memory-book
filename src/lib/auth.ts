@@ -42,13 +42,6 @@ function validateEnvironmentVariables() {
       'NEXTAUTH_SECRET must be at least 32 characters long for security'
     );
   }
-
-  authLogger.debug(
-    {
-      action: 'env_validation_success',
-    },
-    'All required environment variables validated'
-  );
 }
 
 // Call validation at module load

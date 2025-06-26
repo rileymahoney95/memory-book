@@ -254,7 +254,7 @@ export function EditableMemorialPage({
           </EditableSection>
 
           {/* Recent Media */}
-          {recentMedia.length > 0 && (
+          {/* {recentMedia.length > 0 && (
             <div className='bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-100'>
               <div className='flex justify-between items-center mb-4'>
                 <h2 className='text-xl font-semibold'>Recent Memories</h2>
@@ -290,7 +290,7 @@ export function EditableMemorialPage({
                 ))}
               </div>
             </div>
-          )}
+          )} */}
 
           {/* Obituary Section */}
           <EditableSection
