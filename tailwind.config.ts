@@ -19,6 +19,12 @@ const config = {
   		}
   	},
   	extend: {
+  		// fontFamily: {
+  		// 	'sans': ['var(--font-source-sans)', 'system-ui', 'sans-serif'],
+  		// 	'serif': ['var(--font-crimson)', 'Georgia', 'serif'],
+  		// 	'mono': ['var(--font-geist-mono)', 'monospace'],
+  		// 	'ui': ['var(--font-inter)', 'system-ui', 'sans-serif'],
+  		// },
   		colors: {
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',

@@ -243,7 +243,7 @@ export function EditableMemorialPage({
                 onChange={(value) => updateTempData('shortBio', value)}
                 type='textarea'
                 placeholder={`Share something special about ${memorial.firstName}...`}
-                maxLength={5000}
+                maxLength={15000}
               />
             }
           >
@@ -307,17 +307,13 @@ export function EditableMemorialPage({
                 onChange={(value) => updateTempData('obituary', value)}
                 type='textarea'
                 placeholder='Share the story of their life...'
-                maxLength={5000}
+                maxLength={15000}
               />
             }
           >
             {memorial.obituary ? (
-              <div className='prose max-w-none'>
-                {memorial.obituary.split('\n').map((paragraph, index) => (
-                  <p key={index} className='mb-4'>
-                    {paragraph}
-                  </p>
-                ))}
+              <div className='prose max-w-none whitespace-pre-wrap text-gray-700 leading-relaxed'>
+                {memorial.obituary}
               </div>
             ) : isOwner ? (
               <p className='text-gray-500 italic'>
@@ -454,7 +450,7 @@ export function EditableMemorialPage({
                   onChange={(value) => updateTempData('serviceCaption', value)}
                   type='textarea'
                   placeholder='Memorial service details...'
-                  maxLength={5000}
+                  maxLength={15000}
                 />
                 <EditableField
                   label='Service Date & Time'

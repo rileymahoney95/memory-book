@@ -5,12 +5,23 @@ import { authLogger, logSecurityEvent, logError } from './logger';
 
 // Validate critical environment variables at startup
 function validateEnvironmentVariables() {
-  const requiredVars = {
+  const requiredVars: Record<string, string | undefined> = {
     NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
     NEXTAUTH_URL: process.env.NEXTAUTH_URL,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   };
+
+  // NEXTAUTH_URL is optional - NextAuth can auto-infer it in many cases
+  // Only require it explicitly in production if it can't be inferred
+  const shouldRequireNextAuthUrl =
+    process.env.NODE_ENV === 'production' &&
+    !process.env.NEXTAUTH_URL &&
+    !process.env.VERCEL_URL; // Vercel provides this automatically
+
+  if (shouldRequireNextAuthUrl) {
+    requiredVars.NEXTAUTH_URL = process.env.NEXTAUTH_URL;
+  }
 
   const missingVars = Object.entries(requiredVars)
     .filter(([_, value]) => !value)

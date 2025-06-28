@@ -86,18 +86,13 @@ export default function Home() {
             <div className='grid md:grid-cols-2 lg:grid-cols-3 gap-8'>
               <FeatureCard
                 icon={<ImageIcon className='h-10 w-10 text-amber-500' />}
-                title='Photo Memories'
-                description='Upload and share cherished photos with captions and stories behind each moment.'
+                title='Photo & Video Memories'
+                description='Upload and share cherished photos and videos with captions.'
               />
               <FeatureCard
                 icon={<MessageCircle className='h-10 w-10 text-amber-500' />}
                 title='Written Stories'
                 description='Share heartfelt messages, stories, and reflections about your loved one.'
-              />
-              <FeatureCard
-                icon={<Video className='h-10 w-10 text-amber-500' />}
-                title='Video Tributes'
-                description='Record or upload video messages to capture emotions and memories in motion.'
               />
               <FeatureCard
                 icon={<Headphones className='h-10 w-10 text-amber-500' />}
@@ -213,7 +208,7 @@ export default function Home() {
           <div className='container'>
             <div className='text-center mb-16'>
               <h2 className='text-3xl font-bold tracking-tight sm:text-4xl mb-4'>
-                Simple, Transparent Pricing
+                Preserve Their Legacy Forever
               </h2>
               <p className='text-lg text-muted-foreground max-w-2xl mx-auto'>
                 Choose the plan that works best for your memorial needs.

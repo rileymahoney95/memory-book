@@ -229,7 +229,7 @@ export default function CreateMemorialForm({
             ? sanitizeInput.string(`${locationName}, ${locationAddress}`)
             : sanitizeInput.string(locationName || locationAddress || '') ||
               undefined,
-        obituary: obituary ? sanitizeInput.string(obituary) : undefined,
+        obituary: obituary ? sanitizeInput.textArea(obituary) : undefined,
       };
 
       // Filter out undefined values
@@ -445,6 +445,7 @@ export default function CreateMemorialForm({
                   id='shortBio'
                   rows={4}
                   className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
+                  maxLength={10000}
                   placeholder='Share a brief description of your loved one...'
                 />
               </div>
@@ -629,6 +630,7 @@ export default function CreateMemorialForm({
                   }
                   className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
                   rows={4}
+                  maxLength={10000}
                   placeholder='Write a message about the memorial service...'
                 />
               </div>
@@ -753,7 +755,8 @@ export default function CreateMemorialForm({
                   }
                   className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
                   rows={8}
-                  placeholder='Share memories and celebrate the life of your loved one...'
+                  maxLength={15000}
+                  placeholder='Celebrate the life of your loved one...'
                 />
               </div>
 

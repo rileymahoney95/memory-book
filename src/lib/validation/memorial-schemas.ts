@@ -13,8 +13,15 @@ const sanitizeString = (input: string) => {
     .substring(0, 1000); // Limit length
 };
 
-// Transform function for sanitizing strings
-const sanitizedString = z.string().transform(sanitizeString);
+// Input sanitization helper for text areas (preserves formatting)
+const sanitizeTextArea = (input: string) => {
+  return input
+    .replace(/[<>]/g, '') // Remove potential XSS characters
+    .substring(0, 15000); // Limit length to 15,000 characters
+};
+
+// Transform function for sanitizing strings (kept for potential future use)
+// const sanitizedString = z.string().transform(sanitizeString);
 
 // Base validation schemas
 const nameSchema = z
@@ -51,9 +58,9 @@ const optionalDateSchema = z
 
 const textAreaSchema = z
   .string()
-  .max(5000, 'Text must be 5000 characters or less')
+  .max(15000, 'Text must be 15000 characters or less')
   .optional()
-  .transform((val) => (val ? sanitizeString(val) : undefined));
+  .transform((val) => (val ? sanitizeTextArea(val) : undefined));
 
 const shortTextSchema = z
   .string()
@@ -307,6 +314,7 @@ export const handleValidationError = (error: z.ZodError) => {
 // Export sanitization utilities
 export const sanitizeInput = {
   string: sanitizeString,
+  textArea: sanitizeTextArea,
   html: (input: string) => {
     return input
       .replace(/[<>]/g, '') // Remove HTML tags

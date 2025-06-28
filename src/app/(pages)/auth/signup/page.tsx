@@ -56,7 +56,7 @@ export default async function SignUpPage() {
                   </Link>{' '}
                   and{' '}
                   <Link
-                    href='/terms'
+                    href='/terms-of-service'
                     className='text-amber-600 hover:text-amber-700 underline'
                   >
                     Terms of Service

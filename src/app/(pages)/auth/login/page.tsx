@@ -51,11 +51,17 @@ export default async function Login({
             </CardHeader>
             <CardContent className='space-y-6'>
               {/* NextAuth Providers */}
-              {providers && (
+              {providers && Object.keys(providers).length > 0 ? (
                 <SignInButtons
                   providers={providers}
                   callbackUrl={callbackUrl}
                 />
+              ) : (
+                <div className='text-center p-4 bg-amber-50 border border-amber-200 rounded-lg'>
+                  <p className='text-amber-800 text-sm'>
+                    Authentication is temporarily unavailable. Please try again in a few moments.
+                  </p>
+                </div>
               )}
 
               {/* Footer Links */}
@@ -70,7 +76,7 @@ export default async function Login({
                   </Link>{' '}
                   and{' '}
                   <Link
-                    href='/terms'
+                    href='/terms-of-service'
                     className='text-amber-600 hover:text-amber-700 underline'
                   >
                     Terms of Service
