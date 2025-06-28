@@ -110,6 +110,16 @@ const getContributorName = () => {
 };
 ```
 
+## Page Reference Guide
+
+When working with this project, the following common page references map to these specific files:
+
+- **memorial page** → `src/app/(pages)/memorial/[id]/page.tsx`
+- **memory wall page** → `src/app/(pages)/memorial/[id]/memories/page.tsx` and `src/app/(pages)/memorial/[id]/memories/themed-page.tsx`
+- **share page** → `src/app/(pages)/memorial/[id]/memories/share/page.tsx`
+- **create memorial form** → `src/app/(pages)/onboarding/create-memorial/page.tsx` and `src/app/(pages)/onboarding/create-memorial/create-memorial-form.tsx`
+- **search page** → `src/app/(pages)/memorials/page.tsx`
+
 ## Development Guidelines
 
 ### Code Organization

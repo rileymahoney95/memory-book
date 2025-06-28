@@ -563,14 +563,14 @@ export default function ThemedMemoryWall({
 
           {/* Delete Button (Owner Only) */}
           {isOwner && (
-            <div className='absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity'>
+            <div className='absolute top-2 right-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity'>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   openDeleteDialog(memory);
                 }}
                 disabled={deletingMemories.has(memory.id)}
-                className='bg-red-500 hover:bg-red-600 text-white rounded-full p-1.5 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed'
+                className='bg-red-500 hover:bg-red-600 text-white rounded-full p-1.5 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed'
                 title='Delete memory'
               >
                 {deletingMemories.has(memory.id) ? (

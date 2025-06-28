@@ -24,39 +24,40 @@ export default function Home() {
       <main className='flex-1'>
         <section
           id='hero'
-          className='relative overflow-hidden bg-gradient-to-b from-amber-50 to-white min-h-screen flex items-center'
+          className='relative overflow-hidden bg-gradient-to-b from-amber-50 to-white min-h-[100svh] sm:min-h-screen flex items-center py-12 sm:py-16 lg:py-20'
         >
-          <div className='container relative z-10'>
-            <div className='grid gap-12 lg:grid-cols-2 lg:gap-8 items-center'>
-              <div className='space-y-6'>
-                <h1 className='text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl'>
+          <div className='container relative z-10 px-4 sm:px-6 lg:px-8'>
+            <div className='grid gap-8 sm:gap-10 lg:grid-cols-2 lg:gap-12 items-center'>
+              <div className='space-y-6 sm:space-y-8 text-center lg:text-left'>
+                <h1 className='text-3xl font-bold tracking-tight leading-tight sm:text-4xl sm:leading-tight md:text-5xl md:leading-tight lg:text-6xl lg:leading-tight'>
                   Honor their memory,{' '}
                   <span className='text-amber-500'>together</span>
                 </h1>
-                <p className='text-lg text-muted-foreground md:text-xl'>
+                <p className='text-base leading-relaxed text-muted-foreground sm:text-lg sm:leading-relaxed md:text-xl md:leading-relaxed max-w-2xl mx-auto lg:mx-0'>
                   Create a beautiful digital memorial to celebrate the life of
                   your loved one. Share memories, photos, videos, and more with
                   family and friends.
                 </p>
-                <div className='flex flex-col sm:flex-row gap-4'>
-                  <CTAButton buttonText='Create a Memorial' />
+                <div className='flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-start'>
+                  <CTAButton buttonText='Create a Memorial' size='lg' />
                   <Button
                     size='lg'
                     variant='outline'
-                    className='border-amber-500 text-amber-600 hover:bg-amber-50'
+                    className='border-amber-500 text-amber-600 hover:bg-amber-50 min-h-[44px] px-6'
                   >
                     See Examples
                   </Button>
                 </div>
               </div>
-              <div className='relative mx-auto lg:mr-0'>
-                <div className='relative rounded-2xl overflow-hidden shadow-xl'>
+              <div className='relative w-full lg:mr-0 mt-8 lg:mt-0'>
+                <div className='relative rounded-xl sm:rounded-2xl overflow-hidden shadow-xl'>
                   <Image
                     src='/placeholder.svg?height=600&width=800'
                     alt='MemoryBook example'
                     width={800}
                     height={600}
-                    className='rounded-2xl'
+                    className='w-full h-auto rounded-xl sm:rounded-2xl'
+                    priority
                   />
                   <div className='absolute inset-0 bg-gradient-to-tr from-amber-500/20 to-transparent'></div>
                 </div>
@@ -65,10 +66,12 @@ export default function Home() {
           </div>
 
           {/* Scroll indicator */}
-          <ScrollIndicator />
+          <div className='hidden sm:block'>
+            <ScrollIndicator />
+          </div>
 
           <div className='absolute top-0 right-0 -z-10 h-full w-full'>
-            <div className='absolute right-0 top-0 h-full w-3/4 bg-gradient-to-l from-amber-100/30 to-transparent'></div>
+            <div className='absolute right-0 top-0 h-full w-full sm:w-3/4 bg-gradient-to-l from-amber-100/20 sm:from-amber-100/30 to-transparent'></div>
           </div>
         </section>
 
