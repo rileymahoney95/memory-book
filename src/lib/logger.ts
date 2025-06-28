@@ -2,9 +2,17 @@ import pino from 'pino';
 // Import pino-pretty directly to help bundlers resolve the transport target
 import 'pino-pretty';
 
+// Increase max listeners to prevent memory leak warnings in development
+if (process.env.NODE_ENV !== 'production') {
+  process.stdout.setMaxListeners(50);
+  process.stderr.setMaxListeners(50);
+}
+
 // Create the base logger configuration
 const logger = pino({
-  level: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
+  level:
+    process.env.LOG_LEVEL ||
+    (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
 
   // Configure transport for development
   ...(process.env.NODE_ENV !== 'production' && {

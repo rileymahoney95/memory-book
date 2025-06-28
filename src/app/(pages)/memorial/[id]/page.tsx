@@ -4,6 +4,7 @@ import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import Link from 'next/link';
 import { EditableMemorialPage } from '@/components/memorial/editable-memorial-page';
+import { PaymentSuccessBanner } from '@/components/payment-success-banner';
 
 export default async function MemorialPage({
   params,
@@ -72,18 +73,12 @@ export default async function MemorialPage({
 
   return (
     <>
-      {paymentSuccessful && (
-        <div className='bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6'>
-          <p className='font-bold'>Thank you for your payment!</p>
-          <p>Your memorial page is now active.</p>
-        </div>
-      )}
+      <PaymentSuccessBanner show={paymentSuccessful} />
 
       <EditableMemorialPage
         memorial={memorial}
         recentMedia={recentMedia}
         isOwner={isOwner}
-        paymentSuccessful={paymentSuccessful}
       />
     </>
   );
