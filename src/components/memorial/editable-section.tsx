@@ -3,7 +3,7 @@
 import { ReactNode, useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Edit3, Save, X, Loader2 } from 'lucide-react';
@@ -132,10 +132,12 @@ export function EditableField({
         {label}
       </Label>
       {type === 'textarea' ? (
-        <Textarea
+        <AutoResizeTextarea
           id={label.toLowerCase().replace(/\s+/g, '-')}
           {...commonProps}
-          className={cn('min-h-[100px]', className)}
+          minHeight={100}
+          maxHeight={500}
+          className={className}
         />
       ) : (
         <Input
