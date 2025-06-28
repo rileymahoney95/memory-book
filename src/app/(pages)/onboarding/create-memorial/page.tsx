@@ -22,7 +22,7 @@ export default async function CreateMemorialPage() {
   return (
     <div className='min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100'>
       {/* Main Content */}
-      <main className='container py-12'>
+      <main className='container py-6 sm:py-12 px-4 sm:px-6 lg:px-8'>
         <div className='max-w-4xl mx-auto'>
           {/* Back to Welcome Link */}
           {/* <Link
@@ -34,15 +34,15 @@ export default async function CreateMemorialPage() {
           </Link> */}
 
           {/* Header Card */}
-          <Card className='border-none shadow-xl bg-white/90 backdrop-blur mb-8'>
-            <CardHeader className='text-center'>
-              <div className='mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-r from-amber-500 to-orange-600'>
-                <Heart className='h-8 w-8 text-white' />
+          <Card className='border-none shadow-xl bg-white/90 backdrop-blur mb-6 sm:mb-8'>
+            <CardHeader className='text-center px-4 sm:px-6'>
+              <div className='mx-auto mb-4 flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-gradient-to-r from-amber-500 to-orange-600'>
+                <Heart className='h-6 w-6 sm:h-8 sm:w-8 text-white' />
               </div>
-              <CardTitle className='text-3xl font-bold'>
+              <CardTitle className='text-xl sm:text-2xl md:text-3xl font-bold break-words'>
                 Create a Memorial
               </CardTitle>
-              <p className='text-muted-foreground text-lg'>
+              <p className='text-muted-foreground text-sm sm:text-base md:text-lg'>
                 Let's create a beautiful tribute to honor your loved one. We'll
                 guide you through each step.
               </p>
@@ -51,7 +51,7 @@ export default async function CreateMemorialPage() {
 
           {/* Form Card */}
           <Card className='border-none shadow-xl bg-white/90 backdrop-blur'>
-            <CardContent className='p-8'>
+            <CardContent className='p-4 sm:p-6 md:p-8'>
               <CreateMemorialForm userId={session.user.id} />
             </CardContent>
           </Card>
