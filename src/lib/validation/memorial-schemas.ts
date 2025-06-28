@@ -175,6 +175,15 @@ export const updateMemorialSchema = z
       .array(z.string().max(500))
       .max(10, 'Maximum 10 cover photo keys allowed')
       .optional(),
+    paymentInfo: z
+      .object({
+        paymentId: z.string().min(1, 'Payment ID is required'),
+        paymentAmount: z.number().int().positive().nullable(),
+        paymentDate: z.string().min(1, 'Payment date is required'),
+        paymentStatus: z.string().min(1, 'Payment status is required'),
+        planId: z.string().min(1, 'Plan ID is required'),
+      })
+      .optional(),
   })
   .strict()
   .refine(

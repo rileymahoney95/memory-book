@@ -141,6 +141,7 @@ export async function POST(request: Request) {
               memorialId: session.metadata.memorialId,
               paymentAmount: session.amount_total,
               planId: session.metadata.planId,
+              paymentInfo,
             },
             'Updating memorial with payment information'
           );

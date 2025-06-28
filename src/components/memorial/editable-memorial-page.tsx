@@ -12,7 +12,6 @@ interface EditableMemorialPageProps {
   memorial: MemorialRecord;
   recentMedia: MediaRecord[];
   isOwner: boolean;
-  paymentSuccessful?: boolean;
 }
 
 type EditableSection =
@@ -40,7 +39,6 @@ export function EditableMemorialPage({
   memorial,
   recentMedia,
   isOwner,
-  paymentSuccessful,
 }: EditableMemorialPageProps) {
   const [editingSections, setEditingSections] = useState<Set<EditableSection>>(
     new Set()
@@ -216,13 +214,6 @@ export function EditableMemorialPage({
 
   return (
     <>
-      {paymentSuccessful && (
-        <div className='bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6'>
-          <p className='font-bold'>Thank you for your payment!</p>
-          <p>Your memorial page is now active.</p>
-        </div>
-      )}
-
       {/* Memorial Content */}
       <div className='grid grid-cols-1 md:grid-cols-3 gap-8'>
         {/* Left Column - Bio and Media */}
@@ -300,9 +291,15 @@ export function EditableMemorialPage({
               >
                 <div className='space-y-4'>
                   <div>
-                    <h3 className='text-sm font-medium text-gray-500'>Full Name</h3>
+                    <h3 className='text-sm font-medium text-gray-500'>
+                      Full Name
+                    </h3>
                     <p>
-                      {[memorial.firstName, memorial.middleName, memorial.lastName]
+                      {[
+                        memorial.firstName,
+                        memorial.middleName,
+                        memorial.lastName,
+                      ]
                         .filter(Boolean)
                         .join(' ')}
                     </p>
@@ -332,7 +329,9 @@ export function EditableMemorialPage({
 
                   {memorial.memorialType && (
                     <div>
-                      <h3 className='text-sm font-medium text-gray-500'>Type</h3>
+                      <h3 className='text-sm font-medium text-gray-500'>
+                        Type
+                      </h3>
                       <p className='capitalize'>{memorial.memorialType}</p>
                     </div>
                   )}
@@ -416,7 +415,9 @@ export function EditableMemorialPage({
                   <EditableField
                     label='Service Caption'
                     value={tempData.serviceCaption || ''}
-                    onChange={(value) => updateTempData('serviceCaption', value)}
+                    onChange={(value) =>
+                      updateTempData('serviceCaption', value)
+                    }
                     type='textarea'
                     placeholder='Memorial service details...'
                     maxLength={15000}
@@ -579,9 +580,15 @@ export function EditableMemorialPage({
             >
               <div className='space-y-4'>
                 <div>
-                  <h3 className='text-sm font-medium text-gray-500'>Full Name</h3>
+                  <h3 className='text-sm font-medium text-gray-500'>
+                    Full Name
+                  </h3>
                   <p>
-                    {[memorial.firstName, memorial.middleName, memorial.lastName]
+                    {[
+                      memorial.firstName,
+                      memorial.middleName,
+                      memorial.lastName,
+                    ]
                       .filter(Boolean)
                       .join(' ')}
                   </p>

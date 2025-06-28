@@ -14,7 +14,7 @@ export class BaseDynamoClient {
       region: process.env.AWS_REGION || 'us-east-1',
       credentials: {
         accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || ''
+        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
       },
       // Add local endpoint for development if using DynamoDB local
       ...(process.env.DYNAMODB_LOCAL_ENDPOINT && {
@@ -25,6 +25,9 @@ export class BaseDynamoClient {
     this.client = DynamoDBDocumentClient.from(dbClient, {
       marshallOptions: {
         removeUndefinedValues: true, // Remove undefined values to avoid DynamoDB errors
+      },
+      unmarshallOptions: {
+        wrapNumbers: false, // Convert DynamoDB numbers to JavaScript numbers
       },
     });
   }
