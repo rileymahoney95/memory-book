@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import MemorialPhotoUpload from '@/components/memorial-photo-upload/memorial-photo-upload';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
@@ -14,6 +14,7 @@ import {
   ChevronRight,
   ChevronLeft,
   Check,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,6 +65,11 @@ export default function CreateMemorialForm({
   const [showDeathCalendar, setShowDeathCalendar] = useState(false);
   const [showServiceCalendar, setShowServiceCalendar] = useState(false);
 
+  // Calendar refs for click outside detection
+  const birthCalendarRef = useRef<HTMLDivElement>(null);
+  const deathCalendarRef = useRef<HTMLDivElement>(null);
+  const serviceCalendarRef = useRef<HTMLDivElement>(null);
+
   const [serviceCaption, setServiceCaption] = useState('');
   const [locationName, setLocationName] = useState('');
   const [locationAddress, setLocationAddress] = useState('');
@@ -93,6 +99,39 @@ export default function CreateMemorialForm({
       );
     }
   }, [memorialDetails]);
+
+  // Handle click outside calendar to close
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (birthCalendarRef.current && !birthCalendarRef.current.contains(event.target as Node)) {
+        setShowBirthCalendar(false);
+      }
+      if (deathCalendarRef.current && !deathCalendarRef.current.contains(event.target as Node)) {
+        setShowDeathCalendar(false);
+      }
+      if (serviceCalendarRef.current && !serviceCalendarRef.current.contains(event.target as Node)) {
+        setShowServiceCalendar(false);
+      }
+    };
+
+    const handleEscapeKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowBirthCalendar(false);
+        setShowDeathCalendar(false);
+        setShowServiceCalendar(false);
+      }
+    };
+
+    if (showBirthCalendar || showDeathCalendar || showServiceCalendar) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleEscapeKey);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscapeKey);
+    };
+  }, [showBirthCalendar, showDeathCalendar, showServiceCalendar]);
 
   // Helper function to combine service date and time
   const getServiceDateTime = (): Date | undefined => {
@@ -275,7 +314,7 @@ export default function CreateMemorialForm({
   return (
     <div className='space-y-8'>
       {/* Step Indicator */}
-      <div className='flex items-center justify-center space-x-8'>
+      <div className='flex items-center justify-center space-x-4 sm:space-x-8 px-4'>
         {steps.map((step, index) => {
           const Icon = step.icon;
           const isActive = currentStep === step.number;
@@ -303,7 +342,7 @@ export default function CreateMemorialForm({
                   )}
                 </div>
                 <span
-                  className={`mt-2 text-sm font-medium ${
+                  className={`mt-2 text-xs sm:text-sm font-medium text-center ${
                     isActive ? 'text-amber-600' : 'text-gray-500'
                   }`}
                 >
@@ -311,7 +350,7 @@ export default function CreateMemorialForm({
                 </span>
               </div>
               {index < steps.length - 1 && (
-                <div className='h-px w-16 bg-gray-300 mx-4' />
+                <div className='h-px w-8 sm:w-16 bg-gray-300 mx-2 sm:mx-4' />
               )}
             </div>
           );
@@ -328,13 +367,13 @@ export default function CreateMemorialForm({
       {/* Step 1: Basic memorial information */}
       {currentStep === 1 && (
         <Card className='border-amber-200'>
-          <CardHeader>
-            <CardTitle className='flex items-center gap-2 text-amber-700'>
-              <User className='h-5 w-5' />
+          <CardHeader className='px-4 sm:px-6'>
+            <CardTitle className='flex items-center gap-2 text-amber-700 text-lg sm:text-xl break-words'>
+              <User className='h-5 w-5 flex-shrink-0' />
               Basic Information
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className='px-4 sm:px-6'>
             <form onSubmit={handleFirstStepSubmit} className='space-y-6'>
               <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
                 <div>
@@ -368,38 +407,53 @@ export default function CreateMemorialForm({
                 </div>
               </div>
 
-              <div className='grid grid-cols-2 gap-4'>
+              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4'>
                 <div className='relative'>
                   <Label>Date of Birth</Label>
                   <Button
                     type='button'
                     variant='outline'
                     className={cn(
-                      'w-full justify-start text-left font-normal mt-1',
+                      'w-full justify-start text-left font-normal mt-1 text-sm sm:text-base',
                       !birthDate && 'text-muted-foreground'
                     )}
                     onClick={() => setShowBirthCalendar(!showBirthCalendar)}
                   >
-                    <CalendarIcon className='mr-2 h-4 w-4' />
-                    {birthDate
-                      ? format(birthDate, 'PPP')
-                      : 'Select date of birth'}
+                    <CalendarIcon className='mr-2 h-4 w-4 flex-shrink-0' />
+                    <span className='truncate'>
+                      {birthDate
+                        ? format(birthDate, 'PPP')
+                        : 'Select date of birth'}
+                    </span>
                   </Button>
                   {showBirthCalendar && (
-                    <div className='absolute z-50 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-3'>
-                      <Calendar
-                        mode='single'
-                        selected={birthDate}
-                        onSelect={(date) => {
-                          setBirthDate(date);
-                          setShowBirthCalendar(false);
-                        }}
-                        disabled={(date) =>
-                          date > new Date() || date < new Date('1900-01-01')
-                        }
-                        initialFocus
-                        captionLayout='dropdown'
-                      />
+                    <div className='fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 sm:absolute sm:inset-auto sm:bg-transparent sm:p-0'>
+                      <div ref={birthCalendarRef} className='bg-white border border-gray-200 rounded-lg shadow-lg p-3 w-full max-w-sm sm:max-w-none sm:w-auto sm:mt-1'>
+                        <div className='flex items-center justify-between mb-2'>
+                          <span className='text-sm font-medium sm:hidden'>Select Date of Birth</span>
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() => setShowBirthCalendar(false)}
+                            className='h-6 w-6 p-0 ml-auto'
+                          >
+                            <X className='h-4 w-4' />
+                          </Button>
+                        </div>
+                        <Calendar
+                          mode='single'
+                          selected={birthDate}
+                          onSelect={(date) => {
+                            setBirthDate(date);
+                            setShowBirthCalendar(false);
+                          }}
+                          disabled={(date) =>
+                            date > new Date() || date < new Date('1900-01-01')
+                          }
+                          initialFocus
+                          captionLayout='dropdown'
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -409,31 +463,46 @@ export default function CreateMemorialForm({
                     type='button'
                     variant='outline'
                     className={cn(
-                      'w-full justify-start text-left font-normal mt-1',
+                      'w-full justify-start text-left font-normal mt-1 text-sm sm:text-base',
                       !deathDate && 'text-muted-foreground'
                     )}
                     onClick={() => setShowDeathCalendar(!showDeathCalendar)}
                   >
-                    <CalendarIcon className='mr-2 h-4 w-4' />
-                    {deathDate
-                      ? format(deathDate, 'PPP')
-                      : 'Select date of passing'}
+                    <CalendarIcon className='mr-2 h-4 w-4 flex-shrink-0' />
+                    <span className='truncate'>
+                      {deathDate
+                        ? format(deathDate, 'PPP')
+                        : 'Select date of passing'}
+                    </span>
                   </Button>
                   {showDeathCalendar && (
-                    <div className='absolute z-50 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-3'>
-                      <Calendar
-                        mode='single'
-                        selected={deathDate}
-                        onSelect={(date) => {
-                          setDeathDate(date);
-                          setShowDeathCalendar(false);
-                        }}
-                        disabled={(date) =>
-                          date > new Date() || date < new Date('1900-01-01')
-                        }
-                        initialFocus
-                        captionLayout='dropdown'
-                      />
+                    <div className='fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 sm:absolute sm:inset-auto sm:bg-transparent sm:p-0'>
+                      <div ref={deathCalendarRef} className='bg-white border border-gray-200 rounded-lg shadow-lg p-3 w-full max-w-sm sm:max-w-none sm:w-auto sm:mt-1'>
+                        <div className='flex items-center justify-between mb-2'>
+                          <span className='text-sm font-medium sm:hidden'>Select Date of Passing</span>
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() => setShowDeathCalendar(false)}
+                            className='h-6 w-6 p-0 ml-auto'
+                          >
+                            <X className='h-4 w-4' />
+                          </Button>
+                        </div>
+                        <Calendar
+                          mode='single'
+                          selected={deathDate}
+                          onSelect={(date) => {
+                            setDeathDate(date);
+                            setShowDeathCalendar(false);
+                          }}
+                          disabled={(date) =>
+                            date > new Date() || date < new Date('1900-01-01')
+                          }
+                          initialFocus
+                          captionLayout='dropdown'
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -485,15 +554,17 @@ export default function CreateMemorialForm({
                 </div>
               </div>
 
-              <Button
-                type='submit'
-                disabled={isSubmitting}
-                className='w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
-                size='lg'
-              >
-                {isSubmitting ? 'Creating...' : 'Continue to Photos'}
-                <ChevronRight className='ml-2 h-4 w-4' />
-              </Button>
+              <div className='flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-end'>
+                <Button
+                  type='submit'
+                  disabled={isSubmitting}
+                  className='w-full sm:w-auto bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                  size='lg'
+                >
+                  {isSubmitting ? 'Creating...' : 'Continue to Photos'}
+                  <ChevronRight className='ml-2 h-4 w-4' />
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
@@ -502,16 +573,16 @@ export default function CreateMemorialForm({
       {/* Step 2: Main and cover photos */}
       {currentStep === 2 && (
         <Card className='border-amber-200'>
-          <CardHeader>
-            <CardTitle className='flex items-center gap-2 text-amber-700'>
-              <Camera className='h-5 w-5' />
+          <CardHeader className='px-4 sm:px-6'>
+            <CardTitle className='flex items-center gap-2 text-amber-700 text-lg sm:text-xl break-words'>
+              <Camera className='h-5 w-5 flex-shrink-0' />
               Add Photos
             </CardTitle>
             <p className='text-sm text-muted-foreground'>
               Add a main photo and a cover photo for your memorial.
             </p>
           </CardHeader>
-          <CardContent>
+          <CardContent className='px-4 sm:px-6'>
             <form
               onSubmit={handleSecondStepSubmit}
               className='space-y-8'
@@ -573,12 +644,13 @@ export default function CreateMemorialForm({
                 </div>
               </div>
 
-              <div className='flex justify-between pt-6'>
+              <div className='flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between pt-6'>
                 <Button
                   type='button'
                   variant='outline'
                   onClick={() => setCurrentStep(1)}
-                  className='border-amber-200 text-amber-700 hover:bg-amber-50'
+                  className='border-amber-200 text-amber-700 hover:bg-amber-50 w-full sm:w-auto order-2 sm:order-1'
+                  size='lg'
                 >
                   <ChevronLeft className='mr-2 h-4 w-4' />
                   Back
@@ -586,14 +658,17 @@ export default function CreateMemorialForm({
                 <Button
                   type='submit'
                   disabled={isSubmitting || uploadsInProgress > 0}
-                  className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                  className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 w-full sm:w-auto order-1 sm:order-2'
+                  size='lg'
                 >
-                  {isSubmitting
-                    ? 'Saving...'
-                    : uploadsInProgress > 0
-                    ? `Uploading (${uploadsInProgress} in progress)...`
-                    : 'Continue to Service Information'}
-                  <ChevronRight className='ml-2 h-4 w-4' />
+                  <span className='truncate'>
+                    {isSubmitting
+                      ? 'Saving...'
+                      : uploadsInProgress > 0
+                      ? `Uploading (${uploadsInProgress} in progress)...`
+                      : 'Continue to Service Information'}
+                  </span>
+                  <ChevronRight className='ml-2 h-4 w-4 flex-shrink-0' />
                 </Button>
               </div>
             </form>
@@ -604,9 +679,9 @@ export default function CreateMemorialForm({
       {/* Step 3: Service Information */}
       {currentStep === 3 && (
         <Card className='border-amber-200'>
-          <CardHeader>
-            <CardTitle className='flex items-center gap-2 text-amber-700'>
-              <CalendarIcon className='h-5 w-5' />
+          <CardHeader className='px-4 sm:px-6'>
+            <CardTitle className='flex items-center gap-2 text-amber-700 text-lg sm:text-xl break-words'>
+              <CalendarIcon className='h-5 w-5 flex-shrink-0' />
               Service Information
             </CardTitle>
             <p className='text-sm text-muted-foreground'>
@@ -614,7 +689,7 @@ export default function CreateMemorialForm({
               needed.
             </p>
           </CardHeader>
-          <CardContent>
+          <CardContent className='px-4 sm:px-6'>
             <form onSubmit={handleServiceInfoSubmit} className='space-y-6'>
               <div>
                 <Label
@@ -649,31 +724,46 @@ export default function CreateMemorialForm({
                       type='button'
                       variant='outline'
                       className={cn(
-                        'w-full justify-start text-left font-normal',
+                        'w-full justify-start text-left font-normal text-sm sm:text-base',
                         !serviceDateTime && 'text-muted-foreground'
                       )}
                       onClick={() =>
                         setShowServiceCalendar(!showServiceCalendar)
                       }
                     >
-                      <CalendarIcon className='mr-2 h-4 w-4' />
-                      {serviceDateTime
-                        ? format(serviceDateTime, 'PPP')
-                        : 'Select date'}
+                      <CalendarIcon className='mr-2 h-4 w-4 flex-shrink-0' />
+                      <span className='truncate'>
+                        {serviceDateTime
+                          ? format(serviceDateTime, 'PPP')
+                          : 'Select date'}
+                      </span>
                     </Button>
                     {showServiceCalendar && (
-                      <div className='absolute z-50 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-3'>
-                        <Calendar
-                          mode='single'
-                          selected={serviceDateTime}
-                          onSelect={(date) => {
-                            setServiceDateTime(date);
-                            setShowServiceCalendar(false);
-                          }}
-                          disabled={(date) => date < new Date('1900-01-01')}
-                          initialFocus
-                          captionLayout='dropdown'
-                        />
+                      <div className='fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 sm:absolute sm:inset-auto sm:bg-transparent sm:p-0'>
+                        <div ref={serviceCalendarRef} className='bg-white border border-gray-200 rounded-lg shadow-lg p-3 w-full max-w-sm sm:max-w-none sm:w-auto sm:mt-1'>
+                          <div className='flex items-center justify-between mb-2'>
+                            <span className='text-sm font-medium sm:hidden'>Select Service Date</span>
+                            <Button
+                              variant='ghost'
+                              size='sm'
+                              onClick={() => setShowServiceCalendar(false)}
+                              className='h-6 w-6 p-0 ml-auto'
+                            >
+                              <X className='h-4 w-4' />
+                            </Button>
+                          </div>
+                          <Calendar
+                            mode='single'
+                            selected={serviceDateTime}
+                            onSelect={(date) => {
+                              setServiceDateTime(date);
+                              setShowServiceCalendar(false);
+                            }}
+                            disabled={(date) => date < new Date('1900-01-01')}
+                            initialFocus
+                            captionLayout='dropdown'
+                          />
+                        </div>
                       </div>
                     )}
                   </div>
@@ -764,12 +854,13 @@ export default function CreateMemorialForm({
                 />
               </div>
 
-              <div className='flex justify-between pt-6'>
+              <div className='flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between pt-6'>
                 <Button
                   type='button'
                   variant='outline'
                   onClick={() => setCurrentStep(2)}
-                  className='border-amber-200 text-amber-700 hover:bg-amber-50'
+                  className='border-amber-200 text-amber-700 hover:bg-amber-50 w-full sm:w-auto order-2 sm:order-1'
+                  size='lg'
                 >
                   <ChevronLeft className='mr-2 h-4 w-4' />
                   Back
@@ -777,7 +868,7 @@ export default function CreateMemorialForm({
                 <Button
                   type='submit'
                   disabled={isSubmitting}
-                  className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                  className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 w-full sm:w-auto order-1 sm:order-2'
                   size='lg'
                 >
                   {isSubmitting ? 'Saving...' : 'Continue to Payment'}
