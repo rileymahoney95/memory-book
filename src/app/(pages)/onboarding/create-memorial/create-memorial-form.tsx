@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -440,12 +441,13 @@ export default function CreateMemorialForm({
 
               <div>
                 <Label htmlFor='shortBio'>Brief Biography</Label>
-                <textarea
+                <AutoResizeTextarea
                   name='shortBio'
                   id='shortBio'
-                  rows={4}
-                  className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
-                  maxLength={10000}
+                  minHeight={100}
+                  maxHeight={300}
+                  className='mt-1 focus:ring-2 focus:ring-amber-500'
+                  maxLength={15000}
                   placeholder='Share a brief description of your loved one...'
                 />
               </div>
@@ -622,15 +624,16 @@ export default function CreateMemorialForm({
                   <FileText className='h-4 w-4' />
                   Service Caption
                 </Label>
-                <textarea
+                <AutoResizeTextarea
                   id='serviceCaption'
                   value={serviceCaption}
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                     setServiceCaption(e.target.value)
                   }
-                  className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
-                  rows={4}
-                  maxLength={10000}
+                  className='mt-1 focus:ring-2 focus:ring-amber-500'
+                  minHeight={100}
+                  maxHeight={300}
+                  maxLength={15000}
                   placeholder='Write a message about the memorial service...'
                 />
               </div>
@@ -747,14 +750,15 @@ export default function CreateMemorialForm({
                   <FileText className='h-4 w-4' />
                   Obituary
                 </Label>
-                <textarea
+                <AutoResizeTextarea
                   id='obituary'
                   value={obituary}
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                     setObituary(e.target.value)
                   }
-                  className='mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500'
-                  rows={8}
+                  className='mt-1 focus:ring-2 focus:ring-amber-500'
+                  minHeight={200}
+                  maxHeight={500}
                   maxLength={15000}
                   placeholder='Celebrate the life of your loved one...'
                 />
