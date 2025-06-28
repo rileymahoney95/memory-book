@@ -20,13 +20,14 @@ export default function AuthButtons({ session }: AuthButtonsProps) {
 
   if (activeSession && activeSession.user) {
     return (
-      <div className='flex items-center gap-4'>
-        <p className='text-sm hidden sm:block'>
-          Signed in as {activeSession.user.email}
+      <div className='flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4'>
+        <p className='text-sm text-gray-700'>
+          Signed in as{' '}
+          <span className='font-medium'>{activeSession.user.email}</span>
         </p>
         <button
           onClick={() => signOut()}
-          className='px-3 py-1 text-sm border border-amber-500 text-amber-600 hover:bg-amber-50 rounded-md transition-colors'
+          className='w-full sm:w-auto px-4 py-2 text-sm font-medium border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg transition-colors'
         >
           Sign out
         </button>
@@ -35,16 +36,16 @@ export default function AuthButtons({ session }: AuthButtonsProps) {
   }
 
   return (
-    <div className='flex items-center gap-4'>
+    <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4'>
       <button
         onClick={handleSignIn}
-        className='text-sm font-medium hover:text-amber-500 transition-colors'
+        className='w-full sm:w-auto px-4 py-2 text-sm font-medium text-gray-700 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors'
       >
         Log in
       </button>
       <Button
         onClick={handleSignIn}
-        className='bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+        className='w-full sm:w-auto bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 font-medium'
       >
         Get Started
       </Button>

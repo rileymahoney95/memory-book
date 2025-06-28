@@ -75,7 +75,8 @@ export default function NavigationBar({ session }: NavigationBarProps) {
           </Link>
         </nav>
 
-        <div className='flex items-center gap-4'>
+        {/* Desktop auth buttons */}
+        <div className='hidden md:flex items-center gap-4'>
           <AuthButtons session={session} />
         </div>
 
@@ -97,54 +98,71 @@ export default function NavigationBar({ session }: NavigationBarProps) {
 
       {/* Mobile menu */}
       {isMenuOpen && (
-        <div className='md:hidden border-t bg-background/95 backdrop-blur'>
-          <div className='px-2 pt-2 pb-3 space-y-1 sm:px-3'>
-            <Link
-              href='/memorials'
-              className='block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-amber-500 hover:bg-amber-50'
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Find a Memorial
-            </Link>
-            <Link
-              href='/designs'
-              className='block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-amber-500 hover:bg-amber-50'
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Designs
-            </Link>
-            <Link
-              href='/#how-it-works'
-              className='block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-amber-500 hover:bg-amber-50'
-              onClick={() => setIsMenuOpen(false)}
-            >
-              How it works
-            </Link>
-            <Link
-              href='/#faqs'
-              className='block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-amber-500 hover:bg-amber-50'
-              onClick={() => setIsMenuOpen(false)}
-            >
-              FAQs
-            </Link>
-            <Link
-              href='/#pricing'
-              className='block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-amber-500 hover:bg-amber-50'
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Pricing
-            </Link>
-            <Link
-              href='/#contact'
-              className='block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-amber-500 hover:bg-amber-50'
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Contact
-            </Link>
-          </div>
-          <div className='pt-4 pb-3 border-t border-amber-200'>
-            <div onClick={() => setIsMenuOpen(false)}>
-              <AuthButtons session={session} />
+        <div className='md:hidden border-t bg-white shadow-lg'>
+          <div className='py-6'>
+            {/* Primary navigation */}
+            <div className='px-6 mb-6'>
+              <div className='space-y-1'>
+                <Link
+                  href='/memorials'
+                  className='flex items-center px-4 py-3 rounded-lg text-base font-semibold text-gray-900 hover:bg-amber-50 hover:text-amber-600 transition-all duration-200'
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Find a Memorial
+                </Link>
+                <Link
+                  href='/designs'
+                  className='flex items-center px-4 py-3 rounded-lg text-base font-semibold text-gray-900 hover:bg-amber-50 hover:text-amber-600 transition-all duration-200'
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Designs
+                </Link>
+              </div>
+            </div>
+
+            {/* Secondary navigation */}
+            <div className='px-6 mb-6'>
+              <div className='border-t border-gray-100 pt-6'>
+                <div className='space-y-1'>
+                  <Link
+                    href='/#how-it-works'
+                    className='flex items-center px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all duration-200'
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    How it works
+                  </Link>
+                  <Link
+                    href='/#faqs'
+                    className='flex items-center px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all duration-200'
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    FAQs
+                  </Link>
+                  <Link
+                    href='/#pricing'
+                    className='flex items-center px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all duration-200'
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    Pricing
+                  </Link>
+                  <Link
+                    href='/#contact'
+                    className='flex items-center px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all duration-200'
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    Contact
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* Auth section */}
+            <div className='px-6'>
+              <div className='border-t border-gray-100 pt-6'>
+                <div onClick={() => setIsMenuOpen(false)}>
+                  <AuthButtons session={session} />
+                </div>
+              </div>
             </div>
           </div>
         </div>
