@@ -8,9 +8,21 @@ import Providers from './providers';
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-inter',
 });
+
+// const crimsonText = Crimson_Text({
+//   subsets: ['latin'],
+//   weight: ['400', '600', '700'],
+//   variable: '--font-crimson',
+// });
+
+// const sourceSans = Source_Sans_3({
+//   subsets: ['latin'],
+//   weight: ['300', '400', '500', '600', '700'],
+//   variable: '--font-source-sans',
+// });
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -38,6 +50,7 @@ export default async function RootLayout({
     <html lang='en'>
       <body
         suppressHydrationWarning
+        // className={`${sourceSans.variable} ${crimsonText.variable} ${inter.variable} ${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
         className={`${geistSans.variable} ${geistMono.variable} ${inter.className} antialiased`}
       >
         <Providers>

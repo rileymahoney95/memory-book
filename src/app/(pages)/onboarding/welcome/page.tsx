@@ -88,7 +88,7 @@ export default async function WelcomePage() {
                   className='w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-lg py-6'
                 >
                   <Link href='/onboarding/create-memorial'>
-                    Create My First Memorial
+                    Create My Memorial
                     <ChevronRight className='ml-2 h-5 w-5' />
                   </Link>
                 </Button>

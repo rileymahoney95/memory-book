@@ -719,7 +719,7 @@ export default function PrivacyPolicy() {
           <p className='text-xs text-muted-foreground mt-2'>
             For our full terms of service, please visit our{' '}
             <Link
-              href='/terms'
+              href='/terms-of-service'
               className='text-amber-600 hover:text-amber-700 underline'
             >
               Terms of Service
