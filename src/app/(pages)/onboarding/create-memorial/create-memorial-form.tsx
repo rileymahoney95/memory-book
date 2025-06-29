@@ -264,11 +264,12 @@ export default function CreateMemorialForm({
         serviceDate: combinedServiceDateTime
           ? combinedServiceDateTime.toISOString()
           : undefined,
-        location:
-          locationName && locationAddress
-            ? sanitizeInput.string(`${locationName}, ${locationAddress}`)
-            : sanitizeInput.string(locationName || locationAddress || '') ||
-              undefined,
+        location: locationName 
+          ? sanitizeInput.string(locationName)
+          : undefined,
+        address: locationAddress
+          ? sanitizeInput.string(locationAddress)
+          : undefined,
         obituary: obituary ? sanitizeInput.textArea(obituary) : undefined,
       };
 

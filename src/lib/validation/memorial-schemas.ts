@@ -162,6 +162,7 @@ export const updateMemorialSchema = z
         return parsed.toISOString(); // Store as ISO string for DynamoDB
       }),
     location: shortTextSchema,
+    address: shortTextSchema,
     serviceUrl: urlSchema,
     visibility: z.nativeEnum(MemorialVisibility).optional(),
     status: z.nativeEnum(MemorialStatus).optional(),
