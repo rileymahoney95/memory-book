@@ -30,6 +30,7 @@ interface TempData {
   memorialType: string;
   serviceDate: string;
   location: string;
+  address: string;
   serviceUrl: string;
   serviceCaption: string;
   obituary: string;
@@ -64,6 +65,7 @@ export function EditableMemorialPage({
       case 'service-info':
         initialData.serviceDate = formatDateTimeForInput(memorial.serviceDate);
         initialData.location = memorial.location || '';
+        initialData.address = memorial.address || '';
         initialData.serviceUrl = memorial.serviceUrl || '';
         initialData.serviceCaption = memorial.serviceCaption || '';
         break;
@@ -100,6 +102,7 @@ export function EditableMemorialPage({
         case 'service-info':
           delete newData.serviceDate;
           delete newData.location;
+          delete newData.address;
           delete newData.serviceUrl;
           delete newData.serviceCaption;
           break;
@@ -130,6 +133,7 @@ export function EditableMemorialPage({
         case 'service-info':
           updateData.serviceDate = tempData.serviceDate;
           updateData.location = tempData.location;
+          updateData.address = tempData.address;
           updateData.serviceUrl = tempData.serviceUrl;
           updateData.serviceCaption = tempData.serviceCaption;
           break;
@@ -210,6 +214,11 @@ export function EditableMemorialPage({
     } catch {
       return '';
     }
+  };
+
+  // Helper function to generate Google Maps URL
+  const getGoogleMapsUrl = (address: string): string => {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
   };
 
   return (
@@ -435,6 +444,13 @@ export function EditableMemorialPage({
                     maxLength={500}
                   />
                   <EditableField
+                    label='Address'
+                    value={tempData.address || ''}
+                    onChange={(value) => updateTempData('address', value)}
+                    maxLength={500}
+                    placeholder='Street address for Google Maps link...'
+                  />
+                  <EditableField
                     label='Service URL'
                     value={tempData.serviceUrl || ''}
                     onChange={(value) => updateTempData('serviceUrl', value)}
@@ -447,6 +463,7 @@ export function EditableMemorialPage({
               {memorial.serviceCaption ||
               memorial.serviceDate ||
               memorial.location ||
+              memorial.address ||
               memorial.serviceUrl ? (
                 <div className='space-y-4'>
                   {memorial.serviceCaption && (
@@ -471,7 +488,18 @@ export function EditableMemorialPage({
                       <h3 className='text-sm font-medium text-gray-500'>
                         Location
                       </h3>
-                      <p>{memorial.location}</p>
+                      {memorial.address ? (
+                        <a
+                          href={getGoogleMapsUrl(memorial.address)}
+                          target='_blank'
+                          rel='noopener noreferrer'
+                          className='text-blue-600 hover:underline hover:text-blue-800'
+                        >
+                          {memorial.location}
+                        </a>
+                      ) : (
+                        <p>{memorial.location}</p>
+                      )}
                     </div>
                   )}
 
@@ -681,6 +709,13 @@ export function EditableMemorialPage({
                   maxLength={500}
                 />
                 <EditableField
+                  label='Address'
+                  value={tempData.address || ''}
+                  onChange={(value) => updateTempData('address', value)}
+                  maxLength={500}
+                  placeholder='Street address for Google Maps link...'
+                />
+                <EditableField
                   label='Service URL'
                   value={tempData.serviceUrl || ''}
                   onChange={(value) => updateTempData('serviceUrl', value)}
@@ -693,6 +728,7 @@ export function EditableMemorialPage({
             {memorial.serviceCaption ||
             memorial.serviceDate ||
             memorial.location ||
+            memorial.address ||
             memorial.serviceUrl ? (
               <div className='space-y-4'>
                 {memorial.serviceCaption && (
@@ -717,7 +753,18 @@ export function EditableMemorialPage({
                     <h3 className='text-sm font-medium text-gray-500'>
                       Location
                     </h3>
-                    <p>{memorial.location}</p>
+                    {memorial.address ? (
+                      <a
+                        href={getGoogleMapsUrl(memorial.address)}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='text-blue-600 hover:underline hover:text-blue-800'
+                      >
+                        {memorial.location}
+                      </a>
+                    ) : (
+                      <p>{memorial.location}</p>
+                    )}
                   </div>
                 )}
 

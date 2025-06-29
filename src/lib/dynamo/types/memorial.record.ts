@@ -45,6 +45,7 @@ export interface MemorialRecord {
   /** Service information */
   serviceDate?: string;
   location?: string;
+  address?: string; // Optional address for location that can link to Google Maps
   serviceUrl?: string;
   serviceCaption?: string; // New field for service caption
 
