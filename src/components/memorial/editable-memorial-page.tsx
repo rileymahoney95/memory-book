@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { EditableSection, EditableField } from './editable-section';
+import { EditablePhotoSection } from './editable-photo-section';
 import { formatDate, formatDateTime } from '@/lib/utils/date-formatter';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -221,8 +222,57 @@ export function EditableMemorialPage({
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
   };
 
+  // Handle photo updates
+  const handlePhotoUpdate = async (photoType: 'cover' | 'profile', newUrl: string) => {
+    try {
+      let updateData: Partial<MemorialRecord> = {};
+      
+      if (photoType === 'cover') {
+        updateData.coverPhotos = [newUrl];
+      } else {
+        updateData.memorialPhoto = newUrl;
+      }
+      
+      const response = await fetch(
+        `/api/memorial/${memorial.memorialId}/update`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(updateData),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update photo');
+      }
+
+      // Update local state to reflect changes
+      Object.assign(memorial, updateData);
+
+      console.log(`${photoType} photo updated successfully`);
+    } catch (error) {
+      console.error(`Error updating ${photoType} photo:`, error);
+    }
+  };
+
   return (
     <>
+      {/* Memorial Photos Section - Only for owners */}
+      {isOwner && (
+        <div className="mb-8">
+          <EditablePhotoSection
+            memorialId={memorial.memorialId}
+            coverPhotoUrl={memorial.coverPhotos?.[0]}
+            profilePhotoUrl={memorial.memorialPhoto}
+            isOwner={isOwner}
+            onPhotoUpdate={handlePhotoUpdate}
+          />
+        </div>
+      )}
+
       {/* Memorial Content */}
       <div className='grid grid-cols-1 md:grid-cols-3 gap-8'>
         {/* Left Column - Bio and Media */}

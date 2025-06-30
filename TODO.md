@@ -5,6 +5,9 @@
 
 ## Memeory Wall
 - likes/comments
+- change how previewing works
+- text memories
+
 
 ## Build out memorial dashboard
 
@@ -13,8 +16,17 @@
 ## Memorial creation
   - stock photos for cover photo
   - remove option to make memorial public
+  - nickname
+  - website slug (create slug table, generate options based on name and availability)
+
+## Analytics
+- track where users are churning out
+- posthog
 
 ## Emailing
+- email signup
+- feedback form that sends to feedback@memorybook.com
+- support@memorybook.com
 
 ## UI
 - fonts
