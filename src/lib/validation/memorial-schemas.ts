@@ -28,13 +28,13 @@ const nameSchema = z
   .string()
   .min(1, 'Name is required')
   .max(50, 'Name must be 50 characters or less')
-  .regex(/^[a-zA-Z\s\-'\.]+$/, 'Name contains invalid characters')
+  .regex(/^[a-zA-Z\s\-'\.\"]+$/, 'Name contains invalid characters')
   .transform(sanitizeString);
 
 const optionalNameSchema = z
   .string()
   .max(50, 'Name must be 50 characters or less')
-  .regex(/^[a-zA-Z\s\-'\.]*$/, 'Name contains invalid characters')
+  .regex(/^[a-zA-Z\s\-'\.\"]*$/, 'Name contains invalid characters')
   .optional()
   .transform((val) => (val ? sanitizeString(val) : undefined));
 
@@ -108,6 +108,7 @@ export const createMemorialSchema = z
     firstName: nameSchema,
     middleName: optionalNameSchema,
     lastName: nameSchema,
+    nickname: optionalNameSchema,
     dateOfBirth: dateSchema,
     dateOfDeath: dateSchema,
     shortBio: textAreaSchema,
@@ -138,6 +139,7 @@ export const updateMemorialSchema = z
     firstName: nameSchema.optional(),
     middleName: optionalNameSchema,
     lastName: nameSchema.optional(),
+    nickname: optionalNameSchema,
     dateOfBirth: optionalDateSchema,
     dateOfDeath: optionalDateSchema,
     shortBio: textAreaSchema,
@@ -209,13 +211,13 @@ export const searchMemorialSchema = z
     firstName: z
       .string()
       .max(50, 'First name must be 50 characters or less')
-      .regex(/^[a-zA-Z\s\-'\.]*$/, 'First name contains invalid characters')
+      .regex(/^[a-zA-Z\s\-'\.\"]*$/, 'First name contains invalid characters')
       .optional()
       .transform((val) => (val ? sanitizeString(val) : undefined)),
     lastName: z
       .string()
       .max(50, 'Last name must be 50 characters or less')
-      .regex(/^[a-zA-Z\s\-'\.]*$/, 'Last name contains invalid characters')
+      .regex(/^[a-zA-Z\s\-'\.\"]*$/, 'Last name contains invalid characters')
       .optional()
       .transform((val) => (val ? sanitizeString(val) : undefined)),
     limit: z

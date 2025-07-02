@@ -16,7 +16,6 @@
 ## Memorial creation
   - stock photos for cover photo
   - remove option to make memorial public
-  - nickname
   - website slug (create slug table, generate options based on name and availability)
 
 ## Analytics
@@ -44,9 +43,12 @@
 
 - Stripe prices
 
-
+## Minor stuff
+- relationship
+- photo cropping (keeper style)
 --- Phase 2 ---
 
 
 ## flesh out public vs private
   - secure invite link??
+

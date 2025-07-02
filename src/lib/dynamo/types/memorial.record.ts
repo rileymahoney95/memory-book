@@ -19,6 +19,7 @@ export interface MemorialRecord {
   firstName: string;
   middleName?: string;
   lastName: string;
+  nickname?: string;
   memorialType: string;
   memorialUrl?: string;
   memorialPhoto?: string;
