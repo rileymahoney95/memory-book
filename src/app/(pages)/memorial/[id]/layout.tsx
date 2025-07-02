@@ -23,7 +23,9 @@ export default async function MemorialLayout({
 
   // Use CloudFront URLs for memorial photos
   const coverPhotoKey = memorial.coverPhotoKeys?.[0];
-  const coverPhoto = coverPhotoKey ? getServerCloudFrontUrl(coverPhotoKey) : null;
+  const coverPhoto = coverPhotoKey
+    ? getServerCloudFrontUrl(coverPhotoKey)
+    : null;
 
   const mainPhotoKey = memorial.memorialPhotoKey;
   const mainPhoto = mainPhotoKey ? getServerCloudFrontUrl(mainPhotoKey) : null;
@@ -33,7 +35,12 @@ export default async function MemorialLayout({
     : { background: 'linear-gradient(to bottom, #f0f4f8, #d9e2ec)' };
 
   // Format the name for display
-  const fullName = [memorial.firstName, memorial.middleName, memorial.lastName]
+  const fullName = [
+    memorial.firstName,
+    memorial.nickname ? `"${memorial.nickname}"` : null,
+    memorial.middleName,
+    memorial.lastName,
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -45,53 +52,52 @@ export default async function MemorialLayout({
   return (
     <div className='min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100'>
       {/* <div className='max-w-6xl mx-auto bg-white shadow-sm'> */}
-        {/* Hero Banner - Now uses cached URLs */}
-        <div className='w-full h-80 bg-cover bg-center' style={heroStyle}></div>
+      {/* Hero Banner - Now uses cached URLs */}
+      <div className='w-full h-80 bg-cover bg-center' style={heroStyle}></div>
 
-        {/* Memorial Header */}
-        <div className='relative text-center -mt-20 mb-8'>
-          <div className='relative w-36 h-36 mx-auto mb-4 rounded-full overflow-hidden bg-white border-4 border-white shadow-md'>
-            {mainPhoto ? (
-              <Image
-                src={mainPhoto}
-                alt={fullName}
-                fill
-                className='object-cover'
-                sizes='144px'
-              />
-            ) : (
-              <div className='w-full h-full flex items-center justify-center bg-gray-200'>
-                <span className='text-gray-500'>Photo</span>
-              </div>
-            )}
-          </div>
-
-          <h1 className='text-3xl font-bold text-gray-900 mb-1'>{fullName}</h1>
-
-          <p className='text-gray-600 mb-2'>
-            {memorial.dateOfBirth && formatDate(memorial.dateOfBirth)} —{' '}
-            {memorial.dateOfDeath && formatDate(memorial.dateOfDeath)}{' '}
-            {location}
-          </p>
-
-          {memorial.shortBio && (
-            <p className='italic text-gray-600 max-w-md mx-auto text-sm mb-4'>
-              &quot;{memorial.shortBio}&quot;
-            </p>
+      {/* Memorial Header */}
+      <div className='relative text-center -mt-20 mb-8'>
+        <div className='relative w-36 h-36 mx-auto mb-4 rounded-full overflow-hidden bg-white border-4 border-white shadow-md'>
+          {mainPhoto ? (
+            <Image
+              src={mainPhoto}
+              alt={fullName}
+              fill
+              className='object-cover'
+              sizes='144px'
+            />
+          ) : (
+            <div className='w-full h-full flex items-center justify-center bg-gray-200'>
+              <span className='text-gray-500'>Photo</span>
+            </div>
           )}
         </div>
 
-        {/* Navigation - centered */}
-        <div className='border-t border-b border-gray-200'>
-          <div className='flex justify-center'>
-            <MemorialNav />
-          </div>
-        </div>
+        <h1 className='text-3xl font-bold text-gray-900 mb-1'>{fullName}</h1>
 
-        {/* Main Content */}
-        <div className='pt-6 pb-12 max-w-7xl mx-auto px-4 sm:px-6'>
-          {children}
+        <p className='text-gray-600 mb-2'>
+          {memorial.dateOfBirth && formatDate(memorial.dateOfBirth)} —{' '}
+          {memorial.dateOfDeath && formatDate(memorial.dateOfDeath)} {location}
+        </p>
+
+        {memorial.shortBio && (
+          <p className='italic text-gray-600 max-w-md mx-auto text-sm mb-4'>
+            &quot;{memorial.shortBio}&quot;
+          </p>
+        )}
+      </div>
+
+      {/* Navigation - centered */}
+      <div className='border-t border-b border-gray-200'>
+        <div className='flex justify-center'>
+          <MemorialNav />
         </div>
+      </div>
+
+      {/* Main Content */}
+      <div className='pt-6 pb-12 max-w-7xl mx-auto px-4 sm:px-6'>
+        {children}
+      </div>
       {/* </div> */}
     </div>
   );

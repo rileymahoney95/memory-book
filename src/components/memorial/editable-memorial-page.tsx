@@ -26,6 +26,7 @@ interface TempData {
   firstName: string;
   middleName: string;
   lastName: string;
+  nickname: string;
   dateOfBirth: string;
   dateOfDeath: string;
   memorialType: string;
@@ -59,6 +60,7 @@ export function EditableMemorialPage({
         initialData.firstName = memorial.firstName || '';
         initialData.middleName = memorial.middleName || '';
         initialData.lastName = memorial.lastName || '';
+        initialData.nickname = memorial.nickname || '';
         initialData.dateOfBirth = memorial.dateOfBirth || '';
         initialData.dateOfDeath = memorial.dateOfDeath || '';
         initialData.memorialType = memorial.memorialType || 'virtual';
@@ -96,6 +98,7 @@ export function EditableMemorialPage({
           delete newData.firstName;
           delete newData.middleName;
           delete newData.lastName;
+          delete newData.nickname;
           delete newData.dateOfBirth;
           delete newData.dateOfDeath;
           delete newData.memorialType;
@@ -127,6 +130,7 @@ export function EditableMemorialPage({
           updateData.firstName = tempData.firstName;
           updateData.middleName = tempData.middleName;
           updateData.lastName = tempData.lastName;
+          updateData.nickname = tempData.nickname;
           updateData.dateOfBirth = tempData.dateOfBirth;
           updateData.dateOfDeath = tempData.dateOfDeath;
           updateData.memorialType = tempData.memorialType;
@@ -219,20 +223,39 @@ export function EditableMemorialPage({
 
   // Helper function to generate Google Maps URL
   const getGoogleMapsUrl = (address: string): string => {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      address
+    )}`;
+  };
+
+  // Helper function to format full name with nickname
+  const formatFullNameWithNickname = (memorial: MemorialRecord): string => {
+    const fullName = [
+      memorial.firstName,
+      memorial.nickname ? `"${memorial.nickname}"` : null,
+      memorial.middleName,
+      memorial.lastName,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    return fullName;
   };
 
   // Handle photo updates
-  const handlePhotoUpdate = async (photoType: 'cover' | 'profile', newUrl: string) => {
+  const handlePhotoUpdate = async (
+    photoType: 'cover' | 'profile',
+    newUrl: string
+  ) => {
     try {
       let updateData: Partial<MemorialRecord> = {};
-      
+
       if (photoType === 'cover') {
         updateData.coverPhotos = [newUrl];
       } else {
         updateData.memorialPhoto = newUrl;
       }
-      
+
       const response = await fetch(
         `/api/memorial/${memorial.memorialId}/update`,
         {
@@ -262,7 +285,7 @@ export function EditableMemorialPage({
     <>
       {/* Memorial Photos Section - Only for owners */}
       {isOwner && (
-        <div className="mb-8">
+        <div className='mb-8'>
           <EditablePhotoSection
             memorialId={memorial.memorialId}
             coverPhotoUrl={memorial.coverPhotos?.[0]}
@@ -334,6 +357,13 @@ export function EditableMemorialPage({
                       maxLength={50}
                     />
                     <EditableField
+                      label='Nickname'
+                      value={tempData.nickname || ''}
+                      onChange={(value) => updateTempData('nickname', value)}
+                      maxLength={50}
+                      placeholder='e.g., "Grandpa Joe", "Mom", "Coach"'
+                    />
+                    <EditableField
                       label='Date of Birth'
                       value={tempData.dateOfBirth || ''}
                       onChange={(value) => updateTempData('dateOfBirth', value)}
@@ -353,15 +383,7 @@ export function EditableMemorialPage({
                     <h3 className='text-sm font-medium text-gray-500'>
                       Full Name
                     </h3>
-                    <p>
-                      {[
-                        memorial.firstName,
-                        memorial.middleName,
-                        memorial.lastName,
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                    </p>
+                    <p>{formatFullNameWithNickname(memorial)}</p>
                   </div>
 
                   <div>
@@ -642,6 +664,13 @@ export function EditableMemorialPage({
                     maxLength={50}
                   />
                   <EditableField
+                    label='Nickname'
+                    value={tempData.nickname || ''}
+                    onChange={(value) => updateTempData('nickname', value)}
+                    maxLength={50}
+                    placeholder='e.g., "Grandpa Joe", "Mom", "Coach"'
+                  />
+                  <EditableField
                     label='Date of Birth'
                     value={tempData.dateOfBirth || ''}
                     onChange={(value) => updateTempData('dateOfBirth', value)}
@@ -661,15 +690,7 @@ export function EditableMemorialPage({
                   <h3 className='text-sm font-medium text-gray-500'>
                     Full Name
                   </h3>
-                  <p>
-                    {[
-                      memorial.firstName,
-                      memorial.middleName,
-                      memorial.lastName,
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  </p>
+                  <p>{formatFullNameWithNickname(memorial)}</p>
                 </div>
 
                 <div>

@@ -107,6 +107,7 @@ export async function POST(request: Request) {
       firstName: validatedData.firstName,
       middleName: validatedData.middleName,
       lastName: validatedData.lastName,
+      nickname: validatedData.nickname,
       dateOfBirth: validatedData.dateOfBirth,
       dateOfDeath: validatedData.dateOfDeath,
       shortBio: validatedData.shortBio,

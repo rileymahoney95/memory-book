@@ -5,9 +5,7 @@ import {
   Users,
   ImageIcon,
   MessageCircle,
-  Video,
   Headphones,
-  ChevronRight,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';

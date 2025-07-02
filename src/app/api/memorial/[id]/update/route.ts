@@ -77,9 +77,19 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     // Parse and validate request body
     const body = await request.json();
+
+    // Temporary logging to debug validation issues
+    console.log('Memorial update request body:', JSON.stringify(body, null, 2));
+
     const validationResult = updateMemorialSchema.safeParse(body);
 
     if (!validationResult.success) {
+      // Temporary logging to see validation errors
+      console.log(
+        'Validation errors:',
+        JSON.stringify(validationResult.error.errors, null, 2)
+      );
+
       logSecurityEvent('memorial_update_validation_failed', {
         endpoint: '/api/memorial/[id]/update',
         memorialId,

@@ -163,6 +163,7 @@ export default function CreateMemorialForm({
       firstName: formData.get('firstName') as string,
       middleName: (formData.get('middleName') as string) || undefined,
       lastName: formData.get('lastName') as string,
+      nickname: (formData.get('nickname') as string) || undefined,
       dateOfBirth: format(birthDate, 'yyyy-MM-dd'),
       dateOfDeath: format(deathDate, 'yyyy-MM-dd'),
       shortBio: (formData.get('shortBio') as string) || undefined,
@@ -406,6 +407,17 @@ export default function CreateMemorialForm({
                     className='mt-1'
                   />
                 </div>
+              </div>
+
+              <div>
+                <Label htmlFor='nickname'>Nickname (Optional)</Label>
+                <Input
+                  type='text'
+                  name='nickname'
+                  id='nickname'
+                  className='mt-1'
+                  placeholder='e.g., "Grandpa Joe", "Mom", "Coach"'
+                />
               </div>
 
               <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4'>
