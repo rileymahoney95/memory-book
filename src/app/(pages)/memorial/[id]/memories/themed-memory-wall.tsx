@@ -604,7 +604,7 @@ export default function ThemedMemoryWall({
       setCommentsModalOpen(null);
       setCommentsModalClosing(false);
       setModalComments([]); // Clean up shared state
-    }, 500); // Match the CSS animation duration
+    }, 300); // Match the CSS animation duration
   }, []);
 
   const renderMemoryCard = (memory: Memory, index: number) => {
