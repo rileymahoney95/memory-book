@@ -44,7 +44,6 @@ export default function CreateMemorialForm({
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const [isPublic, setIsPublic] = useState(false);
 
   const [memorialId, setMemorialId] = useState<string | null>(null);
   const [mainPhotoUrl, setMainPhotoUrl] = useState<string | null>(null);
@@ -168,9 +167,7 @@ export default function CreateMemorialForm({
       dateOfDeath: format(deathDate, 'yyyy-MM-dd'),
       shortBio: (formData.get('shortBio') as string) || undefined,
       ownerUserId: userId,
-      visibility: isPublic
-        ? MemorialVisibility.PUBLIC
-        : MemorialVisibility.PRIVATE,
+      visibility: MemorialVisibility.PUBLIC,
       memorialType: 'virtual' as const,
     };
 
@@ -535,35 +532,27 @@ export default function CreateMemorialForm({
               </div>
 
               <div className='pt-4 border-t border-gray-200'>
-                <div className='flex items-start space-x-3'>
-                  <input
-                    type='checkbox'
-                    id='isPublic'
-                    name='isPublic'
-                    checked={isPublic}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setIsPublic(e.target.checked)
-                    }
-                    className='h-4 w-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500 mt-1'
-                  />
-                  <div className='space-y-1'>
-                    <Label htmlFor='isPublic' className='text-sm font-medium'>
-                      Make this memorial public
-                    </Label>
-                    <p className='text-xs text-muted-foreground'>
-                      Public memorials will be visible to anyone who visits the
-                      site and can be found in search results. By making this
-                      memorial public, you agree to our{' '}
-                      <Link
-                        href='/terms-of-service'
-                        className='text-amber-600 hover:text-amber-700 underline'
-                        target='_blank'
-                      >
-                        Terms of Service
-                      </Link>
-                      .
-                    </p>
-                  </div>
+                <div className='bg-amber-50 p-4 rounded-lg'>
+                  
+                  <p className='text-xs text-muted-foreground'>
+                  Your memorial will be public and viewable by anyone who visits the site. By creating this memorial, you agree to our{' '}
+                    <Link
+                      href='/terms-of-service'
+                      className='text-amber-600 hover:text-amber-700 underline'
+                      target='_blank'
+                    >
+                      Terms of Service
+                    </Link>
+                    {' '}and{' '}
+                    <Link
+                      href='/privacy'
+                      className='text-amber-600 hover:text-amber-700 underline'
+                      target='_blank'
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </p>
                 </div>
               </div>
 
@@ -592,7 +581,7 @@ export default function CreateMemorialForm({
               Add Photos
             </CardTitle>
             <p className='text-sm text-muted-foreground'>
-              Add a main photo and a cover photo for your memorial.
+              Add a main photo and a cover photo for your memorial. You can always add or change these photos later.
             </p>
           </CardHeader>
           <CardContent className='px-4 sm:px-6'>
@@ -650,7 +639,7 @@ export default function CreateMemorialForm({
                       setUploadsInProgress((prev) => prev + 1);
                     }}
                   />
-                  <p className='mt-2 text-xs text-muted-foreground'>
+                  <p className='mt-4 text-xs text-muted-foreground'>
                     This photo will be used as a background image for your
                     memorial.
                   </p>

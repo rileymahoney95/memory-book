@@ -46,6 +46,15 @@
 ## Minor stuff
 - relationship
 - photo cropping (keeper style)
+
+--- Pricing Options ---
+- custom memorial link (Create a meaningful link path to add a personal touch to Louie's memorial.)
+
+- Would you like to allow guests to be able to submit content to Memorial pages?
+
+  Yes, guests can submit content to Memorial pages.
+  No, guests cannot submit content to Memorial pages.
+
 --- Phase 2 ---
 
 
