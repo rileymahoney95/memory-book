@@ -69,9 +69,17 @@ export class DynamoCommentsClient extends BaseDynamoClient {
     }
   }
 
-  async getCommentsByMedia(params: GetCommentsParams): Promise<PaginatedComments> {
-    const { memorialId, mediaId, limit = 20, lastEvaluatedKey, sortOrder = 'desc' } = params;
-    
+  async getCommentsByMedia(
+    params: GetCommentsParams
+  ): Promise<PaginatedComments> {
+    const {
+      memorialId,
+      mediaId,
+      limit = 20,
+      lastEvaluatedKey,
+      sortOrder = 'desc',
+    } = params;
+
     try {
       const response = await this.client.send(
         new QueryCommand({
@@ -86,13 +94,28 @@ export class DynamoCommentsClient extends BaseDynamoClient {
             ':activeStatus': 'active',
           },
           Limit: limit,
-          ExclusiveStartKey: lastEvaluatedKey ? { CommentPartitionKey: lastEvaluatedKey } : undefined,
+          ExclusiveStartKey: lastEvaluatedKey
+            ? { CommentPartitionKey: lastEvaluatedKey }
+            : undefined,
           ScanIndexForward: sortOrder === 'asc',
         })
       );
 
+      // Sort comments by createdAt timestamp
+      const comments = (response.Items as CommentRecord[]) || [];
+      const sortedComments = comments.sort((a, b) => {
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+
+        if (sortOrder === 'asc') {
+          return dateA - dateB; // Oldest first
+        } else {
+          return dateB - dateA; // Newest first
+        }
+      });
+
       return {
-        comments: (response.Items as CommentRecord[]) || [],
+        comments: sortedComments,
         lastEvaluatedKey: response.LastEvaluatedKey?.CommentPartitionKey,
       };
     } catch (error) {
@@ -107,14 +130,18 @@ export class DynamoCommentsClient extends BaseDynamoClient {
 
     try {
       // First, get the current comment to add to edit history
-      const currentComment = await this.getComment(memorialId, mediaId, commentId);
+      const currentComment = await this.getComment(
+        memorialId,
+        mediaId,
+        commentId
+      );
       if (!currentComment) {
         throw new Error('Comment not found');
       }
 
       // Verify user ownership
       if (currentComment.userId !== userId) {
-        throw new Error('Unauthorized: Cannot edit another user\'s comment');
+        throw new Error("Unauthorized: Cannot edit another user's comment");
       }
 
       const editHistoryEntry: EditHistoryEntry = {
@@ -122,7 +149,10 @@ export class DynamoCommentsClient extends BaseDynamoClient {
         previousContent: currentComment.content,
       };
 
-      const editHistory = [...(currentComment.editHistory || []), editHistoryEntry];
+      const editHistory = [
+        ...(currentComment.editHistory || []),
+        editHistoryEntry,
+      ];
 
       const response = await this.client.send(
         new UpdateCommand({
@@ -131,7 +161,8 @@ export class DynamoCommentsClient extends BaseDynamoClient {
             CommentPartitionKey: `COMMENT#${memorialId}#${mediaId}`,
             CommentSortKey: `COMMENT#${commentId}`,
           },
-          UpdateExpression: 'SET content = :content, updatedAt = :updatedAt, editHistory = :editHistory',
+          UpdateExpression:
+            'SET content = :content, updatedAt = :updatedAt, editHistory = :editHistory',
           ExpressionAttributeValues: {
             ':content': content,
             ':updatedAt': now,
@@ -160,7 +191,7 @@ export class DynamoCommentsClient extends BaseDynamoClient {
       }
 
       if (comment.userId !== userId) {
-        throw new Error('Unauthorized: Cannot delete another user\'s comment');
+        throw new Error("Unauthorized: Cannot delete another user's comment");
       }
 
       // Soft delete: mark as deleted
@@ -171,7 +202,8 @@ export class DynamoCommentsClient extends BaseDynamoClient {
             CommentPartitionKey: `COMMENT#${memorialId}#${mediaId}`,
             CommentSortKey: `COMMENT#${commentId}`,
           },
-          UpdateExpression: 'SET #status = :status, deletedAt = :deletedAt, updatedAt = :updatedAt',
+          UpdateExpression:
+            'SET #status = :status, deletedAt = :deletedAt, updatedAt = :updatedAt',
           ExpressionAttributeNames: {
             '#status': 'status',
           },
@@ -188,7 +220,9 @@ export class DynamoCommentsClient extends BaseDynamoClient {
     }
   }
 
-  async getCommentsByUser(params: GetUserCommentsParams): Promise<CommentRecord[]> {
+  async getCommentsByUser(
+    params: GetUserCommentsParams
+  ): Promise<CommentRecord[]> {
     const { userId, limit = 50, lastEvaluatedKey } = params;
 
     try {
@@ -196,7 +230,8 @@ export class DynamoCommentsClient extends BaseDynamoClient {
         new QueryCommand({
           TableName: this.tableName,
           IndexName: 'UserCommentsIndex',
-          KeyConditionExpression: 'UserPartitionKey = :pk AND begins_with(UserCommentSortKey, :sk)',
+          KeyConditionExpression:
+            'UserPartitionKey = :pk AND begins_with(UserCommentSortKey, :sk)',
           FilterExpression: '#status = :activeStatus',
           ExpressionAttributeNames: {
             '#status': 'status',
@@ -207,7 +242,9 @@ export class DynamoCommentsClient extends BaseDynamoClient {
             ':activeStatus': 'active',
           },
           Limit: limit,
-          ExclusiveStartKey: lastEvaluatedKey ? { UserPartitionKey: lastEvaluatedKey } : undefined,
+          ExclusiveStartKey: lastEvaluatedKey
+            ? { UserPartitionKey: lastEvaluatedKey }
+            : undefined,
           ScanIndexForward: false, // Most recent first
         })
       );

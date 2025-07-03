@@ -21,6 +21,8 @@ interface CommentsSectionProps {
   compact?: boolean;
   className?: string;
   onCommentsChange?: (count: number, comments?: CommentRecord[]) => void;
+  isModal?: boolean;
+  showCommentsList?: boolean;
 }
 
 export function CommentsSection({
@@ -35,6 +37,8 @@ export function CommentsSection({
   compact = false,
   className,
   onCommentsChange,
+  isModal = false,
+  showCommentsList = true,
 }: CommentsSectionProps) {
   const [comments, setComments] = useState<CommentRecord[]>(initialComments);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,13 +49,20 @@ export function CommentsSection({
   >();
   const [error, setError] = useState<string | null>(null);
 
-  // Determine displayed comments
-  const displayedComments = maxDisplayComments
-    ? comments.slice(0, maxDisplayComments)
-    : comments;
-  const hiddenCount = maxDisplayComments
-    ? Math.max(0, comments.length - maxDisplayComments)
-    : 0;
+  // Sync local state when initialComments changes (important for modal updates)
+  useEffect(() => {
+    setComments(initialComments);
+  }, [initialComments]);
+
+  // Determine displayed comments - no limits in modal mode
+  const displayedComments =
+    maxDisplayComments && !isModal
+      ? comments.slice(0, maxDisplayComments)
+      : comments;
+  const hiddenCount =
+    maxDisplayComments && !isModal
+      ? Math.max(0, comments.length - maxDisplayComments)
+      : 0;
 
   useEffect(() => {
     onCommentsChange?.(comments.length, comments);
@@ -122,7 +133,7 @@ export function CommentsSection({
 
       const data = await response.json();
 
-      // Add new comment to the beginning of the list
+      // Add new comment to the beginning of the list (newest first)
       setComments((prev) => [data.comment, ...prev]);
     } catch (error) {
       throw error; // Re-throw to let CommentForm handle the error display
@@ -190,11 +201,133 @@ export function CommentsSection({
 
   // Initial load if no initial comments provided
   useEffect(() => {
-    if (initialComments.length === 0) {
+    if (initialComments.length === 0 && showCommentsList) {
       fetchComments(false);
     }
-  }, [fetchComments, initialComments.length]);
+  }, [fetchComments, initialComments.length, showCommentsList]);
 
+  // Skeleton loading component for modal
+  const CommentSkeleton = () => (
+    <div className='space-y-3'>
+      {[...Array(3)].map((_, i) => (
+        <div key={i} className='flex gap-3 animate-pulse'>
+          <div className='w-8 h-8 bg-gray-200 rounded-full shrink-0' />
+          <div className='flex-1 space-y-2'>
+            <div className='h-3 bg-gray-200 rounded w-1/4' />
+            <div className='h-4 bg-gray-200 rounded w-3/4' />
+            <div className='h-3 bg-gray-200 rounded w-1/2' />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  // If only showing form (modal footer)
+  if (!showCommentsList && showForm && currentUserId) {
+    return (
+      <div className={cn('', className)}>
+        <CommentForm
+          onSubmit={handleCreateComment}
+          currentUserName={currentUserName}
+          placeholder='Write a comment...'
+          compact={compact}
+        />
+      </div>
+    );
+  }
+
+  // If only showing comments list (modal content)
+  if (showCommentsList && !showForm) {
+    if (isLoading && comments.length === 0) {
+      return (
+        <div className={cn('space-y-4', className)}>
+          <CommentSkeleton />
+        </div>
+      );
+    }
+
+    if (error && comments.length === 0) {
+      return (
+        <div className={cn('text-center py-8 space-y-3', className)}>
+          <div className='text-sm text-destructive'>{error}</div>
+          <Button variant='outline' size='sm' onClick={handleRefresh}>
+            <RefreshCw className='w-3 h-3 mr-1' />
+            Try Again
+          </Button>
+        </div>
+      );
+    }
+
+    return (
+      <div className={cn('space-y-4', className)}>
+        {/* Comments List */}
+        {comments.length === 0 ? (
+          <div className='text-center py-8 space-y-2'>
+            <MessageCircle className='w-12 h-12 mx-auto text-muted-foreground/50' />
+            <div className='text-sm font-medium text-muted-foreground'>
+              No comments yet
+            </div>
+            <div className='text-xs text-muted-foreground'>
+              Be the first to share your thoughts about this memory
+            </div>
+          </div>
+        ) : (
+          <div className='space-y-3'>
+            {/* Comments */}
+            {displayedComments.map((comment) => (
+              <div key={comment.commentId} className='group'>
+                <Comment
+                  comment={comment}
+                  currentUserId={currentUserId}
+                  isMemorialOwner={isMemorialOwner}
+                  onEdit={handleEditComment}
+                  onDelete={handleDeleteComment}
+                />
+              </div>
+            ))}
+
+            {/* Load More Button for Modal */}
+            {isModal && hasMore && (
+              <div className='flex justify-center pt-4'>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => fetchComments(true)}
+                  disabled={isLoadingMore}
+                  className='w-full max-w-xs'
+                >
+                  {isLoadingMore ? (
+                    <>
+                      <LoadingSpinner size={16} type='beat' />
+                      <span className='ml-2'>Loading more...</span>
+                    </>
+                  ) : (
+                    'Load more comments'
+                  )}
+                </Button>
+              </div>
+            )}
+
+            {/* Loading more skeleton for modal */}
+            {isModal && isLoadingMore && (
+              <div className='pt-4'>
+                <CommentSkeleton />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Error Display */}
+        {error && comments.length > 0 && (
+          <div className='text-sm text-destructive text-center py-2'>
+            {error}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Normal mode (both comments and form)
   if (isLoading && comments.length === 0) {
     return (
       <div className={cn('flex items-center justify-center py-8', className)}>

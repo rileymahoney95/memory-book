@@ -130,6 +130,8 @@ export default function ThemedMemoryWall({
   const [commentsModalOpen, setCommentsModalOpen] = useState<string | null>(
     null
   );
+  const [commentsModalClosing, setCommentsModalClosing] = useState(false);
+  const [modalComments, setModalComments] = useState<any[]>([]);
   const [socialErrors, setSocialErrors] = useState<Record<string, string>>({});
 
   // Helper function to handle social data updates
@@ -542,6 +544,11 @@ export default function ThemedMemoryWall({
       if (commentsModalOpen) {
         handleCommentsCountChange(commentsModalOpen, newCount);
 
+        // Update the shared modal comments state
+        if (newComments) {
+          setModalComments(newComments);
+        }
+
         // Update the original records with fresh comment data if provided
         if (newComments) {
           setOriginalRecords((prev) =>
@@ -551,6 +558,8 @@ export default function ThemedMemoryWall({
                     ...record,
                     recentComments: newComments.slice(0, 3), // Keep only first 3 for preview
                     commentsCount: newCount,
+                    // Store full comments for modal use
+                    allComments: newComments,
                   }
                 : record
             )
@@ -561,9 +570,41 @@ export default function ThemedMemoryWall({
     [commentsModalOpen, handleCommentsCountChange]
   );
 
+  // When comments modal opens, initialize the modal comments
+  const handleCommentsModalOpen = useCallback(
+    async (mediaId: string) => {
+      const record = originalRecords.find((r) => r.uuid === mediaId);
+
+      // Start with existing comments (recent preview)
+      setModalComments(record?.recentComments || []);
+      setCommentsModalOpen(mediaId);
+
+      // Load full comments list for the modal
+      try {
+        const response = await fetch(
+          `/api/comments/${memorialId}/${mediaId}?limit=50&sortOrder=desc`
+        );
+        if (response.ok) {
+          const data = await response.json();
+          setModalComments(data.comments || []);
+        }
+      } catch (error) {
+        console.error('Failed to load comments for modal:', error);
+        // Keep the existing recent comments if loading fails
+      }
+    },
+    [originalRecords, memorialId]
+  );
+
   // When comments modal closes, clean up modal state
   const handleCommentsModalClose = useCallback(() => {
-    setCommentsModalOpen(null);
+    setCommentsModalClosing(true);
+    // Wait for animation to complete before actually closing
+    setTimeout(() => {
+      setCommentsModalOpen(null);
+      setCommentsModalClosing(false);
+      setModalComments([]); // Clean up shared state
+    }, 500); // Match the CSS animation duration
   }, []);
 
   const renderMemoryCard = (memory: Memory, index: number) => {
@@ -787,7 +828,7 @@ export default function ThemedMemoryWall({
               }
               memorialId={memorialId}
               currentUserId={currentUserId}
-              onCommentsModalOpen={setCommentsModalOpen}
+              onCommentsModalOpen={handleCommentsModalOpen}
               compact
             />
           </div>
@@ -1203,15 +1244,29 @@ export default function ThemedMemoryWall({
           typeof document !== 'undefined' &&
           createPortal(
             <div
-              className='fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50'
+              className={`
+                fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black bg-opacity-50
+                comments-modal-backdrop
+                ${commentsModalClosing ? 'closing' : ''}
+              `}
               onClick={handleCommentsModalClose}
             >
               <div
-                className='relative w-full max-w-2xl max-h-[80vh] bg-white rounded-lg shadow-xl overflow-hidden'
+                className={`
+                  relative w-full bg-white shadow-xl overflow-hidden
+                  comments-modal-content
+                  ${commentsModalClosing ? 'closing' : ''}
+                  
+                  // Mobile styles
+                  rounded-t-2xl h-[85vh] flex flex-col
+                  
+                  // Desktop styles
+                  md:rounded-lg md:h-[80vh] md:max-w-4xl md:w-full
+                `}
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Header */}
-                <div className='flex items-center justify-between p-4 border-b border-gray-200'>
+                {/* Fixed Header */}
+                <div className='flex items-center justify-between p-4 border-b border-gray-200 bg-white flex-shrink-0'>
                   <h3 className='text-lg font-semibold text-gray-900'>
                     Comments
                   </h3>
@@ -1235,20 +1290,35 @@ export default function ThemedMemoryWall({
                   </button>
                 </div>
 
-                {/* Comments Content */}
-                <div className='p-4 overflow-y-auto max-h-[calc(80vh-80px)]'>
+                {/* Scrollable Comments Content */}
+                <div className='flex-1 min-h-0 overflow-y-auto p-4 pb-0 comments-scroll-area'>
                   {commentsModalOpen && (
                     <CommentsSection
                       memorialId={memorialId}
                       mediaId={commentsModalOpen}
-                      initialComments={
-                        originalRecords.find(
-                          (r) => r.uuid === commentsModalOpen
-                        )?.recentComments || []
-                      }
+                      initialComments={modalComments}
                       currentUserId={currentUserId}
                       currentUserName='Current User'
                       onCommentsChange={handleCommentsModalCountChange}
+                      isModal={true}
+                      showForm={false}
+                    />
+                  )}
+                </div>
+
+                {/* Fixed Footer with Comment Form */}
+                <div className='border-t border-gray-200 p-4 bg-white flex-shrink-0'>
+                  {currentUserId && commentsModalOpen && (
+                    <CommentsSection
+                      memorialId={memorialId}
+                      mediaId={commentsModalOpen}
+                      initialComments={modalComments}
+                      currentUserId={currentUserId}
+                      currentUserName='Current User'
+                      onCommentsChange={handleCommentsModalCountChange}
+                      isModal={true}
+                      showForm={true}
+                      showCommentsList={false}
                     />
                   )}
                 </div>
