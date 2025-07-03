@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { MediaRecordWithSocial } from '@/lib/dynamo/types/media-with-social';
 import { LikeButton } from './like-button';
@@ -21,7 +21,7 @@ interface MemoryCardSocialProps {
 }
 
 // Type guard to check if media has social data
-function hassSocialData(
+function hasSocialData(
   media: MediaRecordWithSocial | MediaRecord
 ): media is MediaRecordWithSocial {
   return 'likesCount' in media;
@@ -37,14 +37,22 @@ export function MemoryCardSocial({
   compact = false,
 }: MemoryCardSocialProps) {
   const [localLikesCount, setLocalLikesCount] = useState(
-    hassSocialData(media) ? media.likesCount : 0
+    hasSocialData(media) ? media.likesCount : 0
   );
   const [localCommentsCount, setLocalCommentsCount] = useState(
-    hassSocialData(media) ? media.commentsCount : 0
+    hasSocialData(media) ? media.commentsCount : 0
   );
 
-  const initialLiked = hassSocialData(media) ? media.userHasLiked : false;
-  const recentComments = hassSocialData(media)
+  // Sync local state with prop changes
+  useEffect(() => {
+    if (hasSocialData(media)) {
+      setLocalLikesCount(media.likesCount);
+      setLocalCommentsCount(media.commentsCount);
+    }
+  }, [media]);
+
+  const initialLiked = hasSocialData(media) ? media.userHasLiked : false;
+  const recentComments = hasSocialData(media)
     ? media.recentComments
     : undefined;
 
