@@ -6,7 +6,7 @@
 
 - **Frontend**: Next.js 15 with React 19, TypeScript, Tailwind CSS
 - **Authentication**: NextAuth.js with Google OAuth and email/password providers
-- **Database**: AWS DynamoDB for all application data
+- **Database**: AWS DynamoDB with multi-table design for all application data
 - **File Storage**: AWS S3 for media files with presigned URL uploads
 - **Payment Processing**: Stripe for subscription management
 - **Deployment**: Vercel (assumed) with serverless functions
@@ -67,6 +67,13 @@
 │   ├── upload/         # Media upload presigned URLs
 │   ├── delete/         # Media deletion
 │   └── metadata/       # Media information retrieval
+├── comments/           # Comments CRUD operations
+│   └── [memorialId]/
+│       └── [mediaId]/  # Comments for specific media
+├── likes/              # Likes toggle operations
+│   └── [memorialId]/
+│       └── [mediaId]/
+│           └── toggle/ # Toggle like status
 └── payments/           # Stripe integration
 ```
 
@@ -510,9 +517,9 @@ const MediaUpload = ({ showContributorFields, showCaptionField, ...props }) => {
 };
 ```
 
-## Database Schema Design ⭐ **ENHANCED WITH ATTRIBUTION**
+## Database Schema Design ⭐ **MULTI-TABLE ARCHITECTURE WITH SOCIAL FEATURES**
 
-### DynamoDB Table Structure
+### DynamoDB Multi-Table Structure
 
 #### Users Table ✅ **WORKING**
 
@@ -576,21 +583,7 @@ const MediaUpload = ({ showContributorFields, showCaptionField, ...props }) => {
 }
 ```
 
-#### Memorial Contributors
-
-```typescript
-{
-  PK: "MEMORIAL#${memorialId}",
-  SK: "CONTRIBUTOR#${userId}",
-  userId: string,
-  role: 'owner' | 'contributor' | 'viewer',
-  invitedBy: string,
-  invitedAt: timestamp,
-  acceptedAt?: timestamp
-}
-```
-
-#### Media Metadata ⭐ **ENHANCED**
+#### Media Table ⭐ **ENHANCED WITH ATTRIBUTION**
 
 ```typescript
 {
@@ -609,7 +602,7 @@ const MediaUpload = ({ showContributorFields, showCaptionField, ...props }) => {
   uploadedAt: string;
   uploadedByUserId: string;
 
-  // Enhanced Attribution Fields ⭐ **NEW**
+  // Enhanced Attribution Fields ⭐ **IMPLEMENTED**
   contributorFirstName?: string;
   contributorLastName?: string;
   caption?: string;
@@ -623,9 +616,163 @@ const MediaUpload = ({ showContributorFields, showCaptionField, ...props }) => {
 }
 ```
 
+#### Comments Table ⭐ **NEW - SOCIAL FEATURES**
+
+```typescript
+{
+  // Primary Key (DynamoDB)
+  PK: "COMMENT#{memorialId}#{mediaId}",
+  SK: "COMMENT#{commentId}",
+
+  // Application Fields
+  memorialId: string;
+  mediaId: string;
+  commentId: string; // UUID v4
+
+  // Content
+  content: string; // Max 1000 characters
+
+  // Attribution
+  userId: string; // From NextAuth session
+  userFirstName: string;
+  userLastName: string;
+  userEmail: string;
+
+  // Timestamps
+  createdAt: string; // ISO timestamp
+  updatedAt: string; // ISO timestamp
+
+  // Status
+  status: 'active' | 'deleted' | 'flagged';
+
+  // Metadata
+  editHistory?: EditHistoryEntry[];
+  deletedAt?: string;
+}
+```
+
+#### Likes Table ⭐ **NEW - SOCIAL FEATURES**
+
+```typescript
+{
+  // Primary Key (DynamoDB)
+  PK: "LIKE#{memorialId}#{mediaId}",
+  SK: "LIKE#{userId}",
+
+  // Application Fields
+  memorialId: string;
+  mediaId: string;
+  userId: string; // Enforces one like per user per media
+
+  // Attribution
+  userFirstName: string;
+  userLastName: string;
+  userEmail: string;
+
+  // Timestamps
+  createdAt: string; // ISO timestamp
+
+  // Status
+  status: 'active' | 'removed';
+  removedAt?: string;
+}
+```
+
+#### SocialCounts Table ⭐ **NEW - OPTIONAL CACHING**
+
+```typescript
+{
+  // Primary Key (DynamoDB)
+  PK: "SOCIAL_COUNT#{memorialId}#{mediaId}",
+  SK: "COUNTS",
+
+  // Application Fields
+  memorialId: string;
+  mediaId: string;
+
+  // Aggregated Counts
+  likesCount: number;
+  commentsCount: number;
+
+  // Metadata
+  lastUpdated: string; // ISO timestamp
+  version: number; // For optimistic locking
+}
+```
+
+#### Memorial Contributors (Existing)
+
+```typescript
+{
+  PK: "MEMORIAL#${memorialId}",
+  SK: "CONTRIBUTOR#${userId}",
+  userId: string,
+  role: 'owner' | 'contributor' | 'viewer',
+  invitedBy: string,
+  invitedAt: timestamp,
+  acceptedAt?: timestamp
+}
+```
+
+### Global Secondary Indexes
+
+#### Comments GSIs
+
+**UserCommentsIndex**:
+- PK: "USER#{userId}"
+- SK: "COMMENT#{commentId}#{createdAt}"
+
+**MemorialActivityIndex**:
+- PK: "MEMORIAL#{memorialId}"
+- SK: "COMMENT#{createdAt}#{commentId}"
+
+#### Likes GSIs
+
+**UserLikesIndex**:
+- PK: "USER#{userId}"
+- SK: "LIKE#{createdAt}#{memorialId}#{mediaId}"
+
+**MemorialLikesIndex**:
+- PK: "MEMORIAL#{memorialId}"
+- SK: "LIKE#{createdAt}#{mediaId}#{userId}"
+
 ## Component Architecture Patterns
 
-### 1. Compound Component Pattern
+### 1. Social Components Pattern ⭐ **NEW - SOCIAL FEATURES**
+
+```typescript
+// Social interaction components for memory wall
+<MemoryCard>
+  <MemoryCard.Media />
+  <MemoryCard.Content />
+  <MemoryCard.SocialActions>
+    <LikeButton 
+      memorialId={memorialId}
+      mediaId={mediaId}
+      initialLiked={userHasLiked}
+      initialCount={likesCount}
+    />
+    <CommentButton 
+      onClick={openCommentsModal}
+      count={commentsCount}
+    />
+  </MemoryCard.SocialActions>
+  <MemoryCard.CommentsPreview>
+    {recentComments.map(comment => (
+      <Comment key={comment.commentId} comment={comment} />
+    ))}
+  </MemoryCard.CommentsPreview>
+</MemoryCard>
+
+// Comments modal for full interaction
+<CommentsModal>
+  <CommentsModal.Header />
+  <CommentsModal.CommentsList />
+  <CommentsModal.AddCommentForm />
+</CommentsModal>
+```
+
+### 2. Compound Component Pattern
 
 ```typescript
 // Memorial Gallery with flexible composition
@@ -637,7 +784,7 @@ const MediaUpload = ({ showContributorFields, showCaptionField, ...props }) => {
 </MemorialGallery>
 ```
 
-### 2. Custom Hooks Pattern
+### 3. Custom Hooks Pattern
 
 ```typescript
 // Reusable stateful logic
@@ -648,9 +795,53 @@ const useMemorialData = (memorialId: string) => {
 const useMediaUpload = (memorialId: string) => {
   // Upload progress, error handling, success callbacks
 };
+
+// Social features hooks ⭐ **NEW**
+const useLikeToggle = (memorialId: string, mediaId: string) => {
+  // Like/unlike functionality with optimistic updates
+  const [isLiked, setIsLiked] = useState(initialLiked);
+  const [count, setCount] = useState(initialCount);
+  
+  const toggleLike = async () => {
+    // Optimistic update
+    setIsLiked(!isLiked);
+    setCount(count + (isLiked ? -1 : 1));
+    
+    try {
+      const result = await fetch(`/api/likes/${memorialId}/${mediaId}/toggle`);
+      // Update with server response
+    } catch (error) {
+      // Rollback optimistic update
+      setIsLiked(isLiked);
+      setCount(count);
+    }
+  };
+  
+  return { isLiked, count, toggleLike };
+};
+
+const useComments = (memorialId: string, mediaId: string) => {
+  // Comments CRUD operations with pagination
+  const [comments, setComments] = useState([]);
+  const [loading, setLoading] = useState(false);
+  
+  const addComment = async (content: string) => {
+    // Add comment with optimistic update
+  };
+  
+  const editComment = async (commentId: string, newContent: string) => {
+    // Edit comment with authorization check
+  };
+  
+  const deleteComment = async (commentId: string) => {
+    // Delete comment with confirmation
+  };
+  
+  return { comments, loading, addComment, editComment, deleteComment };
+};
 ```
 
-### 3. Provider Pattern
+### 4. Provider Pattern
 
 ```typescript
 // Context for shared state
@@ -659,6 +850,20 @@ const useMediaUpload = (memorialId: string) => {
   <MediaGallery />
   <Contributors />
 </MemorialProvider>
+
+// Social features context ⭐ **NEW**
+<SocialProvider memorialId={memorialId} userId={userId}>
+  <MemoryWall />
+  <CommentsModal />
+  <SocialStats />
+</SocialProvider>
+
+// Combined provider for full memorial experience
+<MemorialWithSocialProvider memorialId={memorialId} userId={userId}>
+  <MemorialHeader />
+  <MediaGalleryWithSocial />
+  <SocialInteractions />
+</MemorialWithSocialProvider>
 ```
 
 ## Security Patterns

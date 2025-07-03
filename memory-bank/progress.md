@@ -2,10 +2,10 @@
 
 ## Current Status
 
-**Phase**: Media Upload Enhancement - COMPLETED ✅  
-**Overall Progress**: ~70% Complete (Technical foundation + Security + UI Theme + Media Attribution solid)  
-**Last Updated**: Media Upload Flow Enhancement - January 2025  
-**Focus**: Contributor attribution and caption persistence implemented; expanding collaboration features
+**Phase**: Social Features Implementation - IN PROGRESS 🚧  
+**Overall Progress**: ~75% Complete (Technical foundation + Security + UI Theme + Media Attribution + Social Schema solid)  
+**Last Updated**: Social Features Database Design - January 2025  
+**Focus**: Database schema design completed; implementing database clients and API endpoints for likes and comments
 
 ## Major Recent Achievement ✅
 
@@ -67,6 +67,42 @@
 - **DynamoMediaClient Update**: Enhanced `createMediaRecord()` to handle new fields
 - **Type Safety**: Full TypeScript support for new fields across the system
 - **Backward Compatibility**: Existing uploads continue working with optional new fields
+
+### **Current Major Work - Social Features Implementation** 🚧
+
+**Problem**: Memory wall shows hardcoded likes/comments counts with non-functional social buttons. Need meaningful user interaction system.
+
+**Phase 1 - Database Schema Design - COMPLETED** ✅:
+
+#### **Multi-Table DynamoDB Architecture**
+
+**Comments System**:
+- Table design: PK="COMMENT#{memorialId}#{mediaId}", SK="COMMENT#{commentId}"
+- Full CRUD operations with edit history and soft deletes
+- User attribution with first/last names and email
+- GSIs for user comments and memorial activity queries
+
+**Likes System**:
+- Table design: PK="LIKE#{memorialId}#{mediaId}", SK="LIKE#{userId}"
+- Toggle functionality with one-like-per-user enforcement
+- GSIs for user likes and memorial likes tracking
+- Atomic operations for race condition prevention
+
+**Optional Caching Layer**:
+- SocialCounts table for high-traffic aggregation
+- Atomic count updates with eventual consistency
+
+#### **TypeScript Implementation**
+
+- Complete type definitions for CommentRecord and LikeRecord
+- Supporting interfaces for social queries and aggregation
+- Enhanced MediaRecord with social data integration
+- Detailed AWS Console setup documentation
+
+**Next Steps**:
+- **Phase 2**: Database client implementation (DynamoCommentsClient, DynamoLikesClient)
+- **Phase 3**: API endpoints for comments and likes operations
+- **Phase 4**: UI components with shadcn integration and amber theme
 
 ### **Previous Achievement - Memorial Search Theme Implementation** ✅
 
@@ -309,7 +345,16 @@
 
 ## What's Left to Build 🚧
 
-### 1. User Interface Expansion (CURRENT FOCUS - HIGH PRIORITY)
+### 1. Social Features Implementation (CURRENT FOCUS - HIGH PRIORITY)
+
+- [ ] **Database Clients**: DynamoCommentsClient and DynamoLikesClient with full CRUD operations
+- [ ] **API Endpoints**: REST APIs for comments and likes with proper authorization
+- [ ] **UI Components**: LikeButton, CommentsSection, CommentsModal with amber theme
+- [ ] **Memory Wall Integration**: Add social buttons and counts to existing memory cards
+- [ ] **Real-time Updates**: Optimistic updates with error handling and rollback
+- [ ] **Mobile Optimization**: Touch-friendly social interactions for mobile users
+
+### 2. User Interface Expansion (HIGH PRIORITY)
 
 - [ ] **Memorial Creation Wizard**: Multi-step form applying established amber theme and shadcn patterns
 - [ ] **User Dashboard**: Central hub with card layouts and gradient backgrounds matching design system
@@ -567,62 +612,64 @@ All major technical blockers have been successfully resolved:
 
 ## Next Session Priorities 🎯
 
-### **Primary Focus: Expand Design System to Memorial Creation Wizard**
+### **Primary Focus: Social Features Implementation - Database and API Layer**
 
-UI design system foundation is now established with professional amber/orange theme. Next priorities:
+Social features database schema is now fully designed and documented. Next priorities:
 
 ### **Immediate Priorities (Next 1-2 sessions)**
 
-1. **Memorial Creation Wizard**: Apply established design patterns to memorial creation process
+1. **Database Client Implementation**: Build the data access layer for social features
 
-   - Step 1: Basic memorial information with themed form components and input validation logging
-   - Step 2: Photo upload integration with themed interface and upload tracking
-   - Step 3: Service information with consistent styling and change logging
-   - Step 4: Privacy settings with themed controls and access control logging
+   - DynamoCommentsClient with CRUD operations, pagination, and authorization
+   - DynamoLikesClient with atomic toggle operations and count aggregation
+   - Enhanced MediaClient to fetch media with social data and bulk operations
+   - Comprehensive error handling and input validation throughout
 
-2. **User Dashboard**: Implement consistent card layouts and gradient backgrounds
+2. **API Endpoint Development**: Create RESTful endpoints for social interactions
 
-   - Memorial list with card previews using established patterns and access logging
-   - Quick access to create new memorial with themed CTA and action tracking
-   - Memorial management options with consistent styling and audit trails
-   - Account settings with themed interface and security logging
+   - Comments API: GET (paginated list), POST (create), PUT (update), DELETE (remove)
+   - Likes API: POST (toggle), GET (count and user status)
+   - Enhanced Media API to include social counts in media list responses
+   - Consistent authorization patterns and security logging integration
 
-3. **Design System Documentation**: Document established patterns for consistency
-   - Color palette documentation for amber/orange theme
-   - Component usage guidelines for shadcn integration
-   - Responsive design patterns and breakpoints
-   - Icon usage guidelines with Lucide icons
+3. **Social UI Components**: Design and implement social interaction components
+   - LikeButton component with heart animation and optimistic updates
+   - CommentsSection with add/edit/delete functionality and themed design
+   - CommentsModal for full-screen comment management with responsive layout
+   - Integration with existing amber/orange theme and shadcn components
 
 ### **Development Approach**
 
-- **Pattern Consistency**: Apply established gradient backgrounds, card designs, and shadcn components
-- **Mobile-First Design**: Maintain responsive approach with themed touch interactions
-- **Respectful UI**: Every element should honor the memorial context with appropriate theming
-- **Professional Presentation**: Memorials should feel meaningful and lasting with consistent design
-- **Comprehensive Logging**: Track all user interactions for support and analytics
+- **Multi-Table Design**: Leverage separate DynamoDB tables for comments, likes, and optional caching
+- **Type Safety**: Maintain full TypeScript coverage with proper interface definitions
+- **Theme Consistency**: Apply established amber/orange gradient theme to all social components
+- **Mobile-First Design**: Ensure touch-friendly social interactions with responsive design
+- **Performance Focus**: Implement efficient aggregation strategies and optimistic updates
 
 ### **Technical Integration Points**
 
-- **Authentication**: Use existing Google OAuth and session management with themed interface and security logging
-- **Media Upload**: Integrate existing S3 upload system with themed progress indicators and operation tracking
-- **Authorization**: Use existing UUID-based user permissions with themed access controls and access logging
-- **Database**: Connect to existing DynamoDB systems with themed loading states and performance monitoring
-- **Logging**: Leverage Pino infrastructure for user action and error tracking with themed error states
+- **Database Architecture**: Use existing DynamoDB patterns with new social tables
+- **Authentication**: Leverage existing UUID-based session management for social authorization
+- **API Patterns**: Follow established RESTful patterns with consistent error handling
+- **UI Integration**: Enhance existing memory wall components with social functionality
+- **Logging**: Utilize Pino infrastructure for social interaction tracking and performance monitoring
 
 ## Key Architecture Decisions Made
 
 1. **UUID-Based User IDs**: Moved away from email-based identification for security
 2. **Automatic User Creation**: Users created automatically on first OAuth sign-in
-3. **Enterprise Logging**: Pino-based structured logging with security-first design
-4. **Information Protection**: Automatic sensitive data redaction in production logs
-5. **Security Event Tracking**: Comprehensive monitoring of authentication and authorization
-6. **Performance Monitoring**: Request/response timing and operation metrics across all systems
-7. **Type-Safe Sessions**: Extended NextAuth types for proper TypeScript support
-8. **Consistent Authorization**: All API routes follow the same authorization pattern
-9. **Amber/Orange Design System**: Professional gradient theme for consistent user experience
-10. **shadcn Component Library**: Professional component integration for scalable UI development
+3. **Multi-Table DynamoDB Design**: Separate tables for each entity type instead of single-table pattern
+4. **Social Features Architecture**: Comments, Likes, and optional SocialCounts tables with composite keys
+5. **Enterprise Logging**: Pino-based structured logging with security-first design
+6. **Information Protection**: Automatic sensitive data redaction in production logs
+7. **Security Event Tracking**: Comprehensive monitoring of authentication and authorization
+8. **Performance Monitoring**: Request/response timing and operation metrics across all systems
+9. **Type-Safe Sessions**: Extended NextAuth types for proper TypeScript support
+10. **Consistent Authorization**: All API routes follow the same authorization pattern
+11. **Amber/Orange Design System**: Professional gradient theme for consistent user experience
+12. **shadcn Component Library**: Professional component integration for scalable UI development
 
-The authentication, logging, and UI design systems are now production-ready and follow industry best practices with enterprise-grade security, monitoring capabilities, and professional user experience.
+The authentication, logging, UI design systems, and social features database schema are now production-ready and follow industry best practices with enterprise-grade security, monitoring capabilities, and professional user experience.
 
 ## System Architecture Health Check ✅
 
@@ -638,6 +685,8 @@ The authentication, logging, and UI design systems are now production-ready and 
 - **Performance Monitoring**: ✅ Comprehensive metrics across all operations
 - **UI Design System**: ✅ Professional amber/orange theme with shadcn components
 - **Theme Consistency**: ✅ Established design patterns ready for expansion
+- **Social Features Schema**: ✅ Multi-table design with Comments, Likes, and SocialCounts tables
+- **Social Types**: ✅ Complete TypeScript interfaces with AWS Console setup documentation
 
 ## Security Audit Status ✅
 
@@ -654,4 +703,4 @@ The authentication, logging, and UI design systems are now production-ready and 
 **Patterns**: ✅ Reusable patterns documented for gradient backgrounds, cards, forms, and interactions
 **Mobile**: ✅ Responsive design patterns established and tested
 **Icons**: ✅ Lucide icon system integrated and standardized
-**Ready for Expansion**: ✅ All patterns ready to apply to memorial creation wizard and user dashboard
+**Ready for Implementation**: ✅ Social features database schema and types ready for database client and API development

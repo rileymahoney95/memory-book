@@ -6,6 +6,7 @@ import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { EditableSection, EditableField } from './editable-section';
 import { EditablePhotoSection } from './editable-photo-section';
 import { formatDate, formatDateTime } from '@/lib/utils/date-formatter';
+import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
 import Link from 'next/link';
 import Image from 'next/image';
 
@@ -281,6 +282,15 @@ export function EditableMemorialPage({
     }
   };
 
+  // Generate CloudFront URLs for photos
+  const coverPhotoUrl = memorial.coverPhotoKeys?.[0] 
+    ? getCloudFrontUrl(memorial.coverPhotoKeys[0]) 
+    : memorial.coverPhotos?.[0]; // Fallback to stored URL
+  
+  const profilePhotoUrl = memorial.memorialPhotoKey
+    ? getCloudFrontUrl(memorial.memorialPhotoKey)
+    : memorial.memorialPhoto; // Fallback to stored URL
+
   return (
     <>
       {/* Memorial Photos Section - Only for owners */}
@@ -288,8 +298,8 @@ export function EditableMemorialPage({
         <div className='mb-8'>
           <EditablePhotoSection
             memorialId={memorial.memorialId}
-            coverPhotoUrl={memorial.coverPhotos?.[0]}
-            profilePhotoUrl={memorial.memorialPhoto}
+            coverPhotoUrl={coverPhotoUrl}
+            profilePhotoUrl={profilePhotoUrl}
             isOwner={isOwner}
             onPhotoUpdate={handlePhotoUpdate}
           />
