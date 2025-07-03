@@ -105,9 +105,9 @@ export function LikeButton({
             'transition-all duration-200',
             compact ? 'w-3 h-3' : 'w-4 h-4',
             isLiked && 'fill-current',
-            isPending && 'animate-pulse',
+            // isPending && 'animate-pulse',
             // Heart bounce animation when liked
-            isLiked && !isPending && 'animate-pulse'
+            // isLiked && !isPending && 'animate-pulse'
           )}
         />
         <span

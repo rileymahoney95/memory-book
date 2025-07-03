@@ -2,12 +2,17 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
+import { MediaRecordWithSocial } from '@/lib/dynamo/types/media-with-social';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { useRouter } from 'next/navigation';
 import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
+import { MemoryCardSocial } from '@/components/social/memory-card-social';
+import { LikeButton } from '@/components/social/like-button';
+import { SocialStats } from '@/components/social/social-stats';
+import { CommentsSection } from '@/components/social/comments-section';
 
 interface Memory {
   id: string;
@@ -22,6 +27,9 @@ interface Memory {
   date: string;
   likes: number;
   comments: number;
+  userHasLiked?: boolean;
+  recentComments?: any[];
+  recentLikes?: any[];
   thumbnail?: string;
   duration?: number;
   s3Key: string;
@@ -32,11 +40,12 @@ interface Memory {
 }
 
 interface ThemedMemoryWallProps {
-  initialItems: MediaRecord[];
+  initialItems: MediaRecordWithSocial[];
   memorialId: string;
   hasMore: boolean;
   initialLastKey?: any;
   isOwner: boolean;
+  currentUserId?: string;
 }
 
 export default function ThemedMemoryWall({
@@ -45,9 +54,12 @@ export default function ThemedMemoryWall({
   hasMore: initialHasMore,
   initialLastKey,
   isOwner,
+  currentUserId,
 }: ThemedMemoryWallProps) {
   const router = useRouter();
-  const convertMediaRecordToMemory = (record: MediaRecord): Memory => {
+  const convertMediaRecordToMemory = (
+    record: MediaRecordWithSocial
+  ): Memory => {
     // Format contributor name properly, handling undefined values
     const getContributorName = () => {
       const firstName = record.contributorFirstName?.trim();
@@ -64,6 +76,7 @@ export default function ThemedMemoryWall({
       return firstName || lastName || 'Anonymous';
     };
 
+    // Social data is now directly available from MediaRecordWithSocial
     return {
       id: record.uuid,
       type: record.mediaType as 'image' | 'video' | 'audio' | 'text',
@@ -77,8 +90,11 @@ export default function ThemedMemoryWall({
         day: 'numeric',
         year: 'numeric',
       }),
-      likes: 0,
-      comments: 0,
+      likes: record.likesCount,
+      comments: record.commentsCount,
+      userHasLiked: record.userHasLiked,
+      recentComments: record.recentComments || [],
+      recentLikes: record.recentLikes || [],
       s3Key: record.s3Key,
       processedKey: record.processedKey,
       thumbnailKey: record.thumbnailKey,
@@ -88,6 +104,9 @@ export default function ThemedMemoryWall({
     };
   };
 
+  // Keep both the original social data and converted memories
+  const [originalRecords, setOriginalRecords] =
+    useState<MediaRecordWithSocial[]>(initialItems);
   const [memories, setMemories] = useState<Memory[]>(
     initialItems.map(convertMediaRecordToMemory)
   );
@@ -103,9 +122,53 @@ export default function ThemedMemoryWall({
   const [activeFilter, setActiveFilter] = useState<
     'All' | 'Photos' | 'Videos' | 'Stories' | 'Audio'
   >('All');
-  const [deletingMemories, setDeletingMemories] = useState<Set<string>>(new Set());
+  const [deletingMemories, setDeletingMemories] = useState<Set<string>>(
+    new Set()
+  );
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [memoryToDelete, setMemoryToDelete] = useState<Memory | null>(null);
+  const [commentsModalOpen, setCommentsModalOpen] = useState<string | null>(
+    null
+  );
+  const [socialErrors, setSocialErrors] = useState<Record<string, string>>({});
+
+  // Helper function to handle social data updates
+  const handleSocialUpdate = (
+    mediaId: string,
+    updates: Partial<{
+      likesCount: number;
+      commentsCount: number;
+      userHasLiked: boolean;
+    }>
+  ) => {
+    // Update the converted memories
+    setMemories((prev) =>
+      prev.map((memory) =>
+        memory.id === mediaId
+          ? {
+              ...memory,
+              likes: updates.likesCount ?? memory.likes,
+              comments: updates.commentsCount ?? memory.comments,
+              userHasLiked: updates.userHasLiked ?? memory.userHasLiked,
+            }
+          : memory
+      )
+    );
+
+    // Update the original records to maintain consistency
+    setOriginalRecords((prev) =>
+      prev.map((record) =>
+        record.uuid === mediaId
+          ? {
+              ...record,
+              likesCount: updates.likesCount ?? record.likesCount,
+              commentsCount: updates.commentsCount ?? record.commentsCount,
+              userHasLiked: updates.userHasLiked ?? record.userHasLiked,
+            }
+          : record
+      )
+    );
+  };
 
   const observer = useRef<IntersectionObserver | null>(null);
   const lastItemRef = useRef<HTMLDivElement | null>(null);
@@ -115,22 +178,29 @@ export default function ThemedMemoryWall({
 
     setLoading(true);
     try {
-      let url = `/api/media/list/${memorialId}`;
+      let url = `/api/media/list/${memorialId}?includeSocial=true&includeRecentComments=true`;
       if (lastKey !== undefined && lastKey !== null) {
-        url += `?lastKey=${encodeURIComponent(JSON.stringify(lastKey))}`;
+        url += `&lastKey=${encodeURIComponent(JSON.stringify(lastKey))}`;
       }
 
       const response = await fetch(url);
       if (!response.ok) throw new Error('Failed to fetch more items');
 
       const data = await response.json();
-      const newMemories = data.items.map(convertMediaRecordToMemory);
+      // Handle the new API response structure with social data
+      const newRecords: MediaRecordWithSocial[] = data.items;
+      const newMemories = newRecords.map(convertMediaRecordToMemory);
 
       const existingIds = new Set(memories.map((memory) => memory.id));
+      const uniqueNewRecords = newRecords.filter(
+        (record) => !existingIds.has(record.uuid)
+      );
       const uniqueNewMemories = newMemories.filter(
         (memory: Memory) => !existingIds.has(memory.id)
       );
 
+      // Update both the original records and converted memories
+      setOriginalRecords((prev) => [...prev, ...uniqueNewRecords]);
       setMemories((prev) => [...prev, ...uniqueNewMemories]);
       setLastKey(data.lastKey);
       setHasMore(!!data.lastKey);
@@ -390,8 +460,8 @@ export default function ThemedMemoryWall({
   const confirmDelete = async () => {
     if (!memoryToDelete) return;
 
-    setDeletingMemories(prev => new Set([...prev, memoryToDelete.id]));
-    
+    setDeletingMemories((prev) => new Set([...prev, memoryToDelete.id]));
+
     try {
       // Use UUID-based delete URL
       const deleteUrl = `/api/media/${memorialId}/${memoryToDelete.id}/delete`;
@@ -399,8 +469,8 @@ export default function ThemedMemoryWall({
       const response = await fetch(deleteUrl, {
         method: 'DELETE',
         headers: {
-          'Content-Type': 'application/json'
-        }
+          'Content-Type': 'application/json',
+        },
       });
 
       if (!response.ok) {
@@ -408,15 +478,22 @@ export default function ThemedMemoryWall({
         throw new Error(errorData.error || 'Failed to delete memory');
       }
 
-      // Remove the memory from the local state
-      setMemories(prev => prev.filter(m => m.id !== memoryToDelete.id));
-      
+      // Remove the memory from both local states
+      setMemories((prev) => prev.filter((m) => m.id !== memoryToDelete.id));
+      setOriginalRecords((prev) =>
+        prev.filter((r) => r.uuid !== memoryToDelete.id)
+      );
+
       closeDeleteDialog();
     } catch (error) {
       console.error('Error deleting memory:', error);
-      alert(error instanceof Error ? error.message : 'Failed to delete memory. Please try again.');
+      alert(
+        error instanceof Error
+          ? error.message
+          : 'Failed to delete memory. Please try again.'
+      );
     } finally {
-      setDeletingMemories(prev => {
+      setDeletingMemories((prev) => {
         const newSet = new Set(prev);
         newSet.delete(memoryToDelete.id);
         return newSet;
@@ -432,10 +509,12 @@ export default function ThemedMemoryWall({
         key={memory.id}
         ref={isLastItem ? lastItemRef : null}
         className='bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden cursor-pointer transform hover:scale-[1.02] border border-gray-100 group'
-        onClick={() => handleMemoryClick(memory)}
       >
         {/* Media Container with fixed aspect ratio */}
-        <div className='relative w-full h-48 bg-gradient-to-br from-gray-50 to-gray-100'>
+        <div
+          className='relative w-full h-48 bg-gradient-to-br from-gray-50 to-gray-100'
+          onClick={() => handleMemoryClick(memory)}
+        >
           {memory.type === 'image' || memory.type === 'video' ? (
             <>
               <img
@@ -574,13 +653,38 @@ export default function ThemedMemoryWall({
                 title='Delete memory'
               >
                 {deletingMemories.has(memory.id) ? (
-                  <svg className='w-4 h-4 animate-spin' fill='none' viewBox='0 0 24 24'>
-                    <circle className='opacity-25' cx='12' cy='12' r='10' stroke='currentColor' strokeWidth='4'></circle>
-                    <path className='opacity-75' fill='currentColor' d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'></path>
+                  <svg
+                    className='w-4 h-4 animate-spin'
+                    fill='none'
+                    viewBox='0 0 24 24'
+                  >
+                    <circle
+                      className='opacity-25'
+                      cx='12'
+                      cy='12'
+                      r='10'
+                      stroke='currentColor'
+                      strokeWidth='4'
+                    ></circle>
+                    <path
+                      className='opacity-75'
+                      fill='currentColor'
+                      d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'
+                    ></path>
                   </svg>
                 ) : (
-                  <svg className='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
-                    <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16' />
+                  <svg
+                    className='w-4 h-4'
+                    fill='none'
+                    stroke='currentColor'
+                    viewBox='0 0 24 24'
+                  >
+                    <path
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                      strokeWidth={2}
+                      d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'
+                    />
                   </svg>
                 )}
               </button>
@@ -611,40 +715,16 @@ export default function ThemedMemoryWall({
               </div>
             </div>
 
-            <div className='flex items-center space-x-3'>
-              <span className='flex items-center space-x-1 hover:text-red-500 transition-colors cursor-pointer'>
-                <svg
-                  className='w-3 h-3'
-                  fill='none'
-                  stroke='currentColor'
-                  viewBox='0 0 24 24'
-                >
-                  <path
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth={2}
-                    d='M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'
-                  />
-                </svg>
-                <span>{memory.likes}</span>
-              </span>
-              <span className='flex items-center space-x-1 hover:text-blue-500 transition-colors cursor-pointer'>
-                <svg
-                  className='w-3 h-3'
-                  fill='none'
-                  stroke='currentColor'
-                  viewBox='0 0 24 24'
-                >
-                  <path
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth={2}
-                    d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'
-                  />
-                </svg>
-                <span>{memory.comments}</span>
-              </span>
-            </div>
+            <MemoryCardSocial
+              media={
+                originalRecords.find((record) => record.uuid === memory.id) ||
+                ({} as MediaRecordWithSocial)
+              }
+              memorialId={memorialId}
+              currentUserId={currentUserId}
+              onCommentsModalOpen={(mediaId) => setCommentsModalOpen(mediaId)}
+              compact
+            />
           </div>
         </div>
       </div>
@@ -971,60 +1051,62 @@ export default function ThemedMemoryWall({
                   ) : null}
                 </div>
 
-                {/* Caption/details */}
+                {/* Social Actions and Details */}
                 {selectedMemory && (
                   <div className='bg-black bg-opacity-70 text-white p-6 mt-2 rounded-lg backdrop-blur-sm'>
+                    {/* Social Actions Bar */}
+                    <div className='flex items-center justify-between mb-4'>
+                      <div className='flex items-center gap-4'>
+                        <LikeButton
+                          memorialId={memorialId}
+                          mediaId={selectedMemory.id}
+                          initialLiked={selectedMemory.userHasLiked || false}
+                          initialCount={selectedMemory.likes}
+                          onCountChange={(newCount) =>
+                            handleSocialUpdate(selectedMemory.id, {
+                              likesCount: newCount,
+                            })
+                          }
+                          className='text-white hover:text-red-400'
+                        />
+                        <SocialStats
+                          likesCount={selectedMemory.likes}
+                          commentsCount={selectedMemory.comments}
+                          className='text-white'
+                        />
+                      </div>
+                    </div>
+
+                    {/* Caption */}
                     {selectedMemory.caption ? (
-                      <p className='text-lg mb-2 leading-relaxed'>
+                      <p className='text-lg mb-4 leading-relaxed'>
                         {selectedMemory.caption}
                       </p>
                     ) : (
-                      <p className='text-gray-300 mb-2'>
+                      <p className='text-gray-300 mb-4'>
                         {selectedMemory.originalFileName || 'No caption'}
                       </p>
                     )}
-                    <div className='flex items-center justify-between text-sm border-t border-white border-opacity-20 pt-3'>
-                      <div className='flex items-center space-x-3'>
-                        <span className='font-medium'>
-                          By {selectedMemory.author.name}
-                        </span>
-                        <span>•</span>
-                        <span>{selectedMemory.date}</span>
-                      </div>
-                      <div className='flex items-center space-x-4'>
-                        <span className='flex items-center space-x-1'>
-                          <svg
-                            className='w-4 h-4'
-                            fill='none'
-                            stroke='currentColor'
-                            viewBox='0 0 24 24'
-                          >
-                            <path
-                              strokeLinecap='round'
-                              strokeLinejoin='round'
-                              strokeWidth={2}
-                              d='M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'
-                            />
-                          </svg>
-                          <span>{selectedMemory.likes}</span>
-                        </span>
-                        <span className='flex items-center space-x-1'>
-                          <svg
-                            className='w-4 h-4'
-                            fill='none'
-                            stroke='currentColor'
-                            viewBox='0 0 24 24'
-                          >
-                            <path
-                              strokeLinecap='round'
-                              strokeLinejoin='round'
-                              strokeWidth={2}
-                              d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'
-                            />
-                          </svg>
-                          <span>{selectedMemory.comments}</span>
-                        </span>
-                      </div>
+
+                    {/* Author and date */}
+                    <div className='flex items-center space-x-3 text-sm border-t border-white border-opacity-20 pt-3 mb-4'>
+                      <span className='font-medium'>
+                        By {selectedMemory.author.name}
+                      </span>
+                      <span>•</span>
+                      <span>{selectedMemory.date}</span>
+                    </div>
+
+                    {/* Comments Section */}
+                    <div className='border-t border-white border-opacity-20 pt-4'>
+                      <CommentsSection
+                        memorialId={memorialId}
+                        mediaId={selectedMemory.id}
+                        initialComments={selectedMemory.recentComments || []}
+                        currentUserId={currentUserId}
+                        currentUserName='Current User'
+                        className='text-white'
+                      />
                     </div>
                   </div>
                 )}
@@ -1040,7 +1122,9 @@ export default function ThemedMemoryWall({
           onConfirm={confirmDelete}
           itemName={memoryToDelete?.caption || memoryToDelete?.originalFileName}
           itemType='memory'
-          isLoading={memoryToDelete ? deletingMemories.has(memoryToDelete.id) : false}
+          isLoading={
+            memoryToDelete ? deletingMemories.has(memoryToDelete.id) : false
+          }
         />
       </div>
     </div>
