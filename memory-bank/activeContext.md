@@ -2,9 +2,9 @@
 
 ## Current Work Focus
 
-**Status**: Media Upload Enhancement - COMPLETED ✅  
-**Priority**: Contributor attribution and caption persistence implemented across all media types  
-**Last Updated**: Media Upload Flow Enhancement - January 2025
+**Status**: Social Features Implementation - IN PROGRESS 🚧  
+**Priority**: Likes and comments system with database schema design completed; implementing API endpoints and UI components  
+**Last Updated**: Social Features Database Design - January 2025
 
 ## Recent Major Achievement ✅
 
@@ -108,6 +108,59 @@
 
 **Security Compliance**: Comprehensive structured logging system implemented with sensitive data protection, replacing all console.log statements with enterprise-grade Pino logging infrastructure.
 
+## Current Major Work - Social Features Implementation 🚧
+
+### **Likes and Comments System - Phase 1 COMPLETED ✅**
+
+**Problem Addressed**: The memory wall currently shows hardcoded likes and comments counts (always 0) with non-functional social interaction buttons. Users need meaningful ways to interact with memories and show appreciation for shared content.
+
+**Database Schema Design - COMPLETED**:
+
+#### **Multi-Table DynamoDB Architecture** ✅
+
+**Comments Table**:
+- **Primary Key**: PK="COMMENT#{memorialId}#{mediaId}", SK="COMMENT#{commentId}"
+- **Features**: Full CRUD operations, edit history tracking, soft deletes
+- **GSIs**: User comments index, memorial activity index
+- **Attribution**: Full user attribution with first/last names and email
+
+**Likes Table**:
+- **Primary Key**: PK="LIKE#{memorialId}#{mediaId}", SK="LIKE#{userId}"
+- **Features**: Toggle functionality, duplicate prevention per user
+- **GSIs**: User likes index, memorial likes index
+- **Constraints**: One like per user per media item enforced by sort key
+
+**SocialCounts Table (Optional)**:
+- **Primary Key**: PK="SOCIAL_COUNT#{memorialId}#{mediaId}", SK="COUNTS"
+- **Purpose**: Cached aggregation for high-traffic scenarios
+- **Features**: Atomic count updates, eventual consistency reconciliation
+
+#### **TypeScript Type Definitions** ✅
+
+- **CommentRecord Interface**: Complete with CRUD operation types
+- **LikeRecord Interface**: Toggle and query operation types  
+- **Social Types**: Supporting interfaces, query patterns, validation rules
+- **MediaWithSocial**: Enhanced MediaRecord with social data integration
+- **Console Setup Documentation**: Detailed AWS Console setup instructions for each table
+
+#### **Next Steps - API and UI Implementation** 🚧
+
+**Phase 2 - Database Client Implementation** (NEXT):
+- DynamoCommentsClient with CRUD operations
+- DynamoLikesClient with toggle functionality
+- Enhanced MediaClient with social data aggregation
+
+**Phase 3 - API Endpoints** (UPCOMING):
+- `/api/comments/[memorialId]/[mediaId]` - Comments CRUD
+- `/api/likes/[memorialId]/[mediaId]/toggle` - Like toggle
+- Enhanced `/api/media/list/[id]` with social counts
+
+**Phase 4 - UI Components** (UPCOMING):
+- LikeButton component with heart animation
+- CommentsSection with add/edit/delete functionality
+- CommentsModal for full-screen comment management
+- Integration with existing memory wall components
+
 ## Current Status Overview 🎯
 
 ### ✅ **Enhanced Media Upload System**
@@ -155,41 +208,57 @@
 
 ## Next Immediate Priorities
 
-### 1. **Enhanced Media Gallery Features (HIGH PRIORITY)**
+### 1. **Social Features Database Clients (HIGH PRIORITY)**
 
-Build upon the contributor attribution foundation:
+Build database interaction layer for likes and comments:
 
-- [ ] **Contributor Filtering**: Filter memories by contributor name in gallery views
-- [ ] **Attribution Display**: Enhanced display of contributor information in media lightboxes
-- [ ] **Contributor Statistics**: Show contribution counts by family member
-- [ ] **Search by Contributor**: Search functionality to find memories by specific contributors
+- [ ] **DynamoCommentsClient**: Implement CRUD operations for comments
+  - Create, read, update, delete comments with validation
+  - Pagination for large comment lists
+  - User authorization and ownership checks
+- [ ] **DynamoLikesClient**: Implement like toggle functionality
+  - Toggle like/unlike with atomic operations
+  - Get likes count and user like status
+  - Prevent duplicate likes per user
+- [ ] **Enhanced MediaClient**: Add social data aggregation
+  - Fetch media with likes/comments counts
+  - Bulk social data queries for memory wall
+  - Real-time vs cached aggregation strategies
 
-### 2. **Memorial Collaboration Features (HIGH PRIORITY)**
+### 2. **Social Features API Endpoints (HIGH PRIORITY)**
 
-Leverage the contributor system for family collaboration:
+Create REST API for likes and comments functionality:
 
-- [ ] **Contributor Management**: Admin interface to manage family contributors
-- [ ] **Invitation System**: Invite family members to contribute with their names pre-populated
-- [ ] **Role-Based Contributions**: Different contributor roles (family, friend, colleague)
-- [ ] **Activity Feed**: Show recent contributions with contributor attribution
+- [ ] **Comments API**: `/api/comments/[memorialId]/[mediaId]`
+  - GET: Paginated comments list
+  - POST: Create new comment with attribution
+  - PUT: Update comment (author only)
+  - DELETE: Delete comment (author/owner only)
+- [ ] **Likes API**: `/api/likes/[memorialId]/[mediaId]/toggle`
+  - POST: Toggle like status for user
+  - GET: Get likes count and user status
+- [ ] **Enhanced Media API**: Update `/api/media/list/[id]`
+  - Include social counts in media responses
+  - Support bulk social data fetching
 
-### 3. **Enhanced User Experience (MEDIUM PRIORITY)**
+### 3. **Social UI Components (HIGH PRIORITY)**
 
-Improve the contribution experience:
+Implement user interface for social interactions:
 
-- [ ] **Default Contributor Names**: Remember contributor information for returning users
-- [ ] **Bulk Upload with Attribution**: Batch upload with single contributor attribution
-- [ ] **Contributor Profiles**: Simple profiles for frequent contributors
-- [ ] **Thank You Messaging**: Acknowledgment of contributions with personal touch
+- [ ] **LikeButton Component**: Interactive heart button with animation
+- [ ] **CommentsSection Component**: Comment list with add/edit functionality
+- [ ] **Comment Component**: Individual comment with edit/delete for owners
+- [ ] **CommentsModal Component**: Full-screen comment management
+- [ ] **SocialStats Component**: Display likes/comments counts
 
-### 4. **Memory Organization (MEDIUM PRIORITY)**
+### 4. **Memory Wall Integration (MEDIUM PRIORITY)**
 
-Use contributor data for better organization:
+Integrate social features with existing memory wall:
 
-- [ ] **Timeline by Contributor**: Organize memories chronologically by contributor
-- [ ] **Family Tree Integration**: Connect contributors to family relationships
-- [ ] **Memory Categories**: Categorize memories by contributor relationship
-- [ ] **Collaborative Editing**: Allow contributors to edit their own submissions
+- [ ] **Update Memory Cards**: Add like/comment buttons to existing cards
+- [ ] **Comments Preview**: Show recent comments in card preview
+- [ ] **Real-time Updates**: Optimistic updates with error rollback
+- [ ] **Responsive Design**: Ensure mobile-friendly social interactions
 
 ## Technical Architecture Status
 
@@ -265,35 +334,37 @@ export interface MediaRecord {
 
 ## Context for Next Session
 
-**Primary Focus**: Enhanced Media Gallery and Collaboration Features
+**Primary Focus**: Social Features Implementation - Database Clients and API Endpoints
 
-The contributor attribution and caption persistence systems are now fully operational and working beautifully. Next steps:
+The social features database schema is now fully designed and documented. Next steps:
 
-1. **Media Gallery Enhancement**: Implement contributor filtering and enhanced attribution display
+1. **Database Client Implementation**: Build the data access layer
 
-   - Contributor-based filtering in gallery views
-   - Enhanced lightbox display with contributor information
-   - Search functionality by contributor name
-   - Professional attribution styling with theme consistency
+   - DynamoCommentsClient with full CRUD operations and pagination
+   - DynamoLikesClient with atomic toggle operations and count aggregation
+   - Enhanced MediaClient to fetch media with social data
+   - Proper error handling and validation throughout
 
-2. **Family Collaboration Features**: Build upon the attribution foundation
+2. **API Endpoint Development**: Create RESTful endpoints for social interactions
 
-   - Contributor management interface for memorial owners
-   - Family member invitation system with name pre-population
-   - Activity feeds showing recent contributions by family members
-   - Role-based contribution permissions
+   - Comments API with create, read, update, delete operations
+   - Likes API with toggle functionality and count retrieval
+   - Enhanced media API to include social counts in responses
+   - Consistent authorization and input validation
 
-3. **Memory Organization**: Use contributor data for better memory organization
-   - Timeline views organized by contributor
-   - Memory categorization by contributor relationship
-   - Collaborative editing features for contributor submissions
+3. **UI Component Architecture**: Design and implement social interaction components
+   - LikeButton with heart animation and optimistic updates
+   - CommentsSection with add/edit/delete functionality
+   - CommentsModal for full-screen comment management
+   - Integration with existing memory wall design system
 
 **Key Integration Points**:
 
-- **Contributor Data**: Leverage collected contributor information for enhanced features
-- **Theme Consistency**: Maintain amber/orange theme across new contributor features
-- **Family Experience**: Focus on making family collaboration intuitive and meaningful
-- **Database Optimization**: Consider indexing strategies for contributor-based queries
+- **Multi-Table DynamoDB**: Leverage separate tables for comments, likes, and optional caching
+- **Theme Consistency**: Maintain amber/orange theme across social UI components
+- **Performance**: Implement efficient aggregation strategies for social counts
+- **User Experience**: Seamless social interactions on desktop and mobile views
+- **Data Integrity**: Proper authorization ensuring users can only modify their own content
 
 ## System Health Check ✅
 
@@ -306,7 +377,7 @@ The contributor attribution and caption persistence systems are now fully operat
 - **Type Safety**: ✅ Full TypeScript support for new contributor fields
 - **Backward Compatibility**: ✅ Existing uploads continue working with optional new fields
 
-**Overall Assessment**: Media upload enhancement successfully completed with contributor attribution and caption persistence working across all media types. Professional UI implementation using established design patterns. Ready to build advanced collaboration features on this solid foundation.
+**Overall Assessment**: Media upload enhancement successfully completed with contributor attribution and caption persistence working across all media types. Social features database schema fully designed and documented with comprehensive TypeScript types and AWS Console setup instructions. Ready to implement database clients and API endpoints for likes and comments functionality.
 
 ## Major System Health Check ✅
 
@@ -319,4 +390,4 @@ The contributor attribution and caption persistence systems are now fully operat
 - **Memory Display**: ✅ Enhanced memory wall with proper contributor attribution
 - **Cross-Media Support**: ✅ Consistent contributor experience across all media types
 
-**Overall Assessment**: Media upload flow enhancement successfully completed. Contributor attribution and caption persistence provide excellent foundation for family collaboration features. Professional UI implementation maintains design system consistency. Ready for advanced media gallery and collaboration feature development.
+**Overall Assessment**: Media upload flow enhancement successfully completed. Contributor attribution and caption persistence provide excellent foundation for family collaboration features. Social features database schema design completed with multi-table DynamoDB architecture. Professional UI implementation maintains design system consistency. Ready for social features database client and API implementation.

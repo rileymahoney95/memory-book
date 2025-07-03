@@ -26,7 +26,7 @@ export default async function MemoryWallPage({
   // Get memorial to check ownership
   const memorialsClient = new DynamoMemorialsClient();
   const memorial = await memorialsClient.getMemorial(memorialId);
-  
+
   if (!memorial) {
     return (
       <div className='text-center py-16'>
@@ -40,13 +40,28 @@ export default async function MemoryWallPage({
   const isOwner = session.user.id === memorial.ownerUserId;
 
   const dynamoClient = new DynamoMediaClient();
-  const response = await dynamoClient.getMediaByMemorial(
+  // const response = await dynamoClient.getMediaByMemorial(
+  //   memorialId,
+  //   INITIAL_ITEMS_LIMIT
+  // );
+  //
+  // const items = response.items;
+  // const hasMore = !!response.lastKey;
+  // const initialLastKey = response.lastKey;
+
+  const response = await dynamoClient.getMediaWithSocialCounts({
     memorialId,
-    INITIAL_ITEMS_LIMIT
-  );
-  const items = response.items;
-  const hasMore = !!response.lastKey;
-  const initialLastKey = response.lastKey;
+    userId: session.user.id,
+    includeRecentComments: true,
+    includeRecentLikes: true,
+    limit: INITIAL_ITEMS_LIMIT,
+  });
+
+  // console.log('response', response);
+
+  const items = response.media;
+  const hasMore = !!response.lastEvaluatedKey;
+  const initialLastKey = response.lastEvaluatedKey;
 
   return (
     <ThemedMemoryWall
@@ -55,6 +70,7 @@ export default async function MemoryWallPage({
       hasMore={hasMore}
       initialLastKey={initialLastKey}
       isOwner={isOwner}
+      currentUserId={session.user.id}
     />
   );
 }

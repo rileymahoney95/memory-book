@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { Upload, Camera, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,20 @@ export default function MemorialPhotoUpload({
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Cleanup blob URLs on unmount or when existingPhotoUrl changes
+  useEffect(() => {
+    return () => {
+      if (previewUrl && previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  // Update preview when existingPhotoUrl changes
+  useEffect(() => {
+    setPreviewUrl(existingPhotoUrl || null);
+  }, [existingPhotoUrl]);
+
   const handleFileSelect = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -43,6 +57,14 @@ export default function MemorialPhotoUpload({
 
     const file = event.target.files?.[0];
     if (!file) return;
+
+    // Debug file type
+    console.log('File details:', {
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      allowedTypes: ALLOWED_MIME_TYPES.image,
+    });
 
     // Validate file type
     if (!ALLOWED_MIME_TYPES.image.includes(file.type)) {
@@ -60,7 +82,12 @@ export default function MemorialPhotoUpload({
       return;
     }
 
-    // Show preview
+    // Clear any existing preview URL to avoid conflicts
+    if (previewUrl && previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
+
+    // Show preview of new file
     const objectUrl = URL.createObjectURL(file);
     setPreviewUrl(objectUrl);
 
@@ -69,21 +96,54 @@ export default function MemorialPhotoUpload({
     onUploadStart?.();
 
     try {
+      // Sanitize filename to ensure it passes validation
+      const sanitizeFilename = (filename: string): string => {
+        // Remove any characters that don't match the validation regex
+        const baseName = filename.replace(/[^a-zA-Z0-9 _.-]/g, '');
+        // Ensure it doesn't start with a dot
+        const cleaned = baseName.startsWith('.') ? baseName.substring(1) : baseName;
+        // Ensure it's not empty
+        return cleaned || `photo_${Date.now()}.jpg`;
+      };
+
+      const sanitizedFilename = sanitizeFilename(file.name);
+      
+      // Prepare upload data with sanitized filename
+      const uploadData = {
+        memorialId,
+        filename: sanitizedFilename,
+        contentType: file.type,
+        isMainPhoto,
+        ...(coverIndex !== undefined && { coverIndex }),
+      };
+      
+      console.log('Uploading photo with data:', {
+        originalFileName: file.name,
+        sanitizedFileName: sanitizedFilename,
+        fileSize: file.size,
+        contentType: file.type,
+        memorialId,
+        isMainPhoto,
+        coverIndex,
+      });
+
       // Get presigned URL for upload
       const presignedResponse = await fetch('/api/memorial/photo-upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          memorialId,
-          filename: file.name,
-          contentType: file.type,
-          isMainPhoto,
-          coverIndex,
-        }),
+        body: JSON.stringify(uploadData),
       });
 
       if (!presignedResponse.ok) {
-        throw new Error('Failed to get upload URL');
+        const errorData = await presignedResponse.json().catch(() => ({}));
+        console.error('Upload URL generation failed:', {
+          status: presignedResponse.status,
+          statusText: presignedResponse.statusText,
+          errorData,
+        });
+        throw new Error(
+          errorData.message || errorData.error || 'Failed to get upload URL'
+        );
       }
 
       const { url, fields, key } = await presignedResponse.json();
@@ -158,6 +218,11 @@ export default function MemorialPhotoUpload({
   };
 
   const handleRemovePhoto = () => {
+    // Clean up blob URL if it exists
+    if (previewUrl && previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    
     setPreviewUrl(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -188,18 +253,21 @@ export default function MemorialPhotoUpload({
               fill
               className='object-cover'
             />
-            {/* Remove button overlay */}
+            {/* Change button overlay */}
             <div className='absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center'>
               <Button
                 type='button'
-                variant='destructive'
                 size='sm'
-                onClick={handleRemovePhoto}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  fileInputRef.current?.click();
+                }}
                 disabled={isUploading}
-                className='bg-red-500 hover:bg-red-600'
+                className='bg-amber-500 hover:bg-amber-600'
               >
-                <X className='h-4 w-4 mr-1' />
-                Remove
+                <Upload className='h-4 w-4 mr-1' />
+                Change
               </Button>
             </div>
           </div>

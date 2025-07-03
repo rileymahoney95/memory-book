@@ -1,10 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import Image from 'next/image'
 import MemorialPhotoUpload from '@/components/memorial-photo-upload/memorial-photo-upload'
 
 interface PhotoEditModalProps {
@@ -86,18 +84,6 @@ export function PhotoEditModal({
                 </p>
               </div>
 
-              {/* Current Cover Photo Preview */}
-              {tempUrls.cover && (
-                <div className="relative aspect-[2/1] bg-gray-100 rounded-lg overflow-hidden mb-4">
-                  <Image
-                    src={tempUrls.cover}
-                    alt="Current cover photo"
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-              )}
-
               {/* Upload Component */}
               <MemorialPhotoUpload
                 memorialId={memorialId}
@@ -118,18 +104,6 @@ export function PhotoEditModal({
                   This photo represents the person being memorialized and appears prominently on the page.
                 </p>
               </div>
-
-              {/* Current Profile Photo Preview */}
-              {tempUrls.profile && (
-                <div className="relative aspect-square bg-gray-100 rounded-lg overflow-hidden mb-4 max-w-xs mx-auto">
-                  <Image
-                    src={tempUrls.profile}
-                    alt="Current profile photo"
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-              )}
 
               {/* Upload Component */}
               <MemorialPhotoUpload

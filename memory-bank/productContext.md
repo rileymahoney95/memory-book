@@ -18,6 +18,7 @@ MemoryBook provides a dedicated, respectful digital space where families can:
 - Create beautiful memorial pages that honor their loved ones
 - Collaborate with family members and friends to build comprehensive memory collections
 - Store and organize photos, videos, and stories with unlimited cloud storage options
+- Interact meaningfully with shared memories through likes and respectful comments
 - Control privacy and access to ensure appropriate sharing
 - Maintain a lasting tribute that can be visited and updated over time
 
@@ -27,9 +28,10 @@ MemoryBook provides a dedicated, respectful digital space where families can:
 
 1. **Respectful and Dignified**: Every interaction should feel appropriate for the sacred nature of memories
 2. **Collaborative**: Multiple family members should easily contribute content and memories
-3. **Intuitive**: Users dealing with grief shouldn't struggle with complex interfaces
-4. **Secure**: Privacy controls must protect sensitive family content
-5. **Lasting**: Memorials should feel permanent and dependable
+3. **Meaningful Interactions**: Social features like likes and comments should enhance connection without feeling trivial
+4. **Intuitive**: Users dealing with grief shouldn't struggle with complex interfaces
+5. **Secure**: Privacy controls must protect sensitive family content
+6. **Lasting**: Memorials should feel permanent and dependable
 
 ### User Journey Flow
 
@@ -61,7 +63,14 @@ MemoryBook provides a dedicated, respectful digital space where families can:
 - Email invitations to family and friends
 - Guest book and comment functionality
 
-#### 5. Plan Selection and Payment
+#### 5. Social Engagement and Connection
+
+- Respectful like system to show appreciation for shared memories
+- Thoughtful commenting system for family members to share reflections
+- User-friendly editing and management of their own social contributions
+- Seamless mobile and desktop experience for social interactions
+
+#### 6. Plan Selection and Payment
 
 - Clear differentiation between free and premium features
 - Generous free tier for basic memorials
@@ -81,6 +90,8 @@ MemoryBook provides a dedicated, respectful digital space where families can:
 #### For Memorial Contributors
 
 - **Simple Contribution**: Easy upload and sharing of photos and memories
+- **Social Interaction**: Like and comment on family memories in a respectful environment
+- **Personal Expression**: Share thoughts and reflections through meaningful comments
 - **Organized Content**: Automatic organization by date, event, or person
 - **Respectful Environment**: Platform designed specifically for memorial content
 - **Lasting Preservation**: Confidence that memories will be preserved long-term
@@ -100,6 +111,8 @@ MemoryBook provides a dedicated, respectful digital space where families can:
 - Regular return visits to view and update memorials
 - Active collaboration with multiple family members contributing
 - Long session times indicating meaningful engagement
+- Healthy social interaction rates with likes and respectful comments
+- Positive engagement patterns showing family connection through shared memories
 
 #### Business Metrics
 

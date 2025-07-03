@@ -27,7 +27,7 @@ The project uses standard Next.js testing patterns. Check existing test files to
 
 - **Frontend**: Next.js 15 with React 19, TypeScript, Tailwind CSS
 - **Authentication**: NextAuth.js with Google OAuth
-- **Database**: DynamoDB with single-table design
+- **Database**: DynamoDB with multi-table design
 - **Storage**: AWS S3 with presigned URLs
 - **UI Components**: Radix UI with shadcn/ui components
 - **Styling**: Tailwind CSS with custom theming
@@ -44,10 +44,16 @@ The project uses standard Next.js testing patterns. Check existing test files to
 
 #### Database Design (DynamoDB)
 
-- **Single Table Pattern**: Use PK/SK pattern for all entities
-- **User Records**: PK="USER#${userId}", SK="PROFILE"
-- **Memorial Records**: PK="MEMORIAL#${memorialId}", SK="INFO|CONTRIBUTOR|MEDIA"
-- **Media Records**: Include contributor attribution fields (`contributorFirstName`, `contributorLastName`, `caption`)
+- **Multi-Table Design**: Separate tables for different entity types
+- **Core Tables**:
+  - **Users**: PK="userId", user profile and authentication data
+  - **Memorials**: PK="memorialId", memorial metadata and settings
+  - **Media**: PK="memorialId", SK="mediaId", media files with contributor attribution
+- **Social Features Tables**:
+  - **Comments**: PK="COMMENT#{memorialId}#{mediaId}", SK="COMMENT#{commentId}"
+  - **Likes**: PK="LIKE#{memorialId}#{mediaId}", SK="LIKE#{userId}"
+- **Key Patterns**: Each table uses composite keys optimized for its access patterns
+- **GSIs**: Global Secondary Indexes for alternative query patterns (user activity, memorial activity)
 
 #### Media Upload System
 
@@ -63,6 +69,8 @@ The project uses standard Next.js testing patterns. Check existing test files to
 /api/auth/[...nextauth]/    # NextAuth configuration
 /api/memorial/             # Memorial CRUD operations
 /api/media/                # Media operations (upload, metadata)
+/api/comments/             # Comments CRUD operations
+/api/likes/                # Likes toggle and count operations
 /api/payment/              # Stripe integration (future)
 ```
 
@@ -188,9 +196,21 @@ NODE_ENV=                 # Environment (development/production)
 - **ALWAYS** validate file types and sizes before upload
 - **ALWAYS** provide clear feedback for user actions
 
-### Database Migration Notes
+### Database Architecture Notes
 
-The project uses DynamoDB single-table design. When adding new entity types, follow the established PK/SK patterns and consider Global Secondary Indexes for efficient queries.
+The project uses DynamoDB multi-table design with separate tables for each entity type. When adding new entity types:
+- Create dedicated tables with optimized partition/sort key patterns
+- Use Global Secondary Indexes for alternative access patterns
+- Follow composite key patterns for efficient queries
+- Consider GSIs for user activity and cross-memorial queries
+
+### Social Features Implementation
+
+- **Comments System**: Full CRUD operations with edit history and soft deletes
+- **Likes System**: Toggle functionality with duplicate prevention per user
+- **Social Counts**: Optional caching table for high-traffic scenarios
+- **Attribution**: Full contributor tracking for all social interactions
+- **Privacy**: Respects memorial privacy settings and user permissions
 
 ### Future Enhancement Opportunities
 
