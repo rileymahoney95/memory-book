@@ -15,8 +15,7 @@
 
 ## Memorial creation
   - stock photos for cover photo
-  - remove option to make memorial public
-  - website slug (create slug table, generate options based on name and availability)
+
 
 ## Analytics
 - track where users are churning out
@@ -60,4 +59,6 @@
 
 ## flesh out public vs private
   - secure invite link??
+
+  - website slug (create slug table, generate options based on name and availability)
 
