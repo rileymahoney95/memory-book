@@ -132,16 +132,28 @@ npm start
 ### DynamoDB Tables
 
 ```typescript
-// Table structure and indexes
-Tables:
-  - Users: PK=userId, SK=PROFILE
-  - Memorials: PK=memorialId, SK=INFO | CONTRIBUTOR | MEDIA
+// Multi-table structure with separate tables for each entity type
+Core Tables:
+  - Users: PK=userId (user profiles and authentication data)
+  - Memorials: PK=memorialId (memorial metadata and settings)
+  - Media: PK=memorialId, SK=mediaId (media files with contributor attribution)
   - Sessions: PK=sessionId (NextAuth session storage)
+
+Social Features Tables:
+  - Comments: PK="COMMENT#{memorialId}#{mediaId}", SK="COMMENT#{commentId}"
+  - Likes: PK="LIKE#{memorialId}#{mediaId}", SK="LIKE#{userId}"
+  - SocialCounts: PK="SOCIAL_COUNT#{memorialId}#{mediaId}", SK="COUNTS" (optional caching)
 
 Global Secondary Indexes:
   - UserEmail: PK=email (for user lookup)
   - MemorialOwner: PK=ownerId (for user's memorials)
   - MediaByUploader: PK=uploaderId (for user's uploads)
+  
+Social Features GSIs:
+  - UserCommentsIndex: PK="USER#{userId}", SK="COMMENT#{commentId}#{createdAt}"
+  - MemorialActivityIndex: PK="MEMORIAL#{memorialId}", SK="COMMENT#{createdAt}#{commentId}"
+  - UserLikesIndex: PK="USER#{userId}", SK="LIKE#{createdAt}#{memorialId}#{mediaId}"
+  - MemorialLikesIndex: PK="MEMORIAL#{memorialId}", SK="LIKE#{createdAt}#{mediaId}#{userId}"
 ```
 
 ### S3 Bucket Configuration
@@ -200,6 +212,13 @@ Access Control: Private with presigned URL access
 │   ├── upload/           # Generate presigned upload URLs
 │   ├── [id]/             # Media metadata operations
 │   └── [id]/delete/      # Delete media files
+├── comments/             # Social features - Comments
+│   └── [memorialId]/
+│       └── [mediaId]/    # Comments for specific media item
+├── likes/                # Social features - Likes
+│   └── [memorialId]/
+│       └── [mediaId]/
+│           └── toggle/   # Toggle like status
 └── payments/
     ├── checkout/         # Create Stripe checkout session
     ├── webhooks/         # Handle Stripe webhooks
@@ -378,6 +397,8 @@ const nextConfig = {
 - **User Management System**: UUID-based user identification with automatic DynamoDB creation
 - **S3 Media Upload**: Presigned URL system working perfectly with direct client uploads ✅
 - **DynamoDB Integration**: User creation, memorial storage, and all CRUD operations working ✅
+- **Multi-Table Database Design**: Separate tables for users, memorials, media, and social features ✅
+- **Social Features Schema**: Complete database schema for comments, likes, and social counts ✅
 - **API Authorization**: Consistent UUID-based permissions across all endpoints
 - **Type Safety**: Complete TypeScript coverage throughout the application
 
@@ -390,14 +411,21 @@ const nextConfig = {
 
 ### 📋 **Next Development Phase**
 
-**Focus**: User Interface and User Experience Development
+**Focus**: Social Features Implementation - Database Clients and API Development
 
-All technical foundation work is complete. The next phase is entirely focused on:
+Database schema design is complete. The next phase focuses on:
 
-1. **Memorial Creation Wizard**: Multi-step form integrating photo uploads
-2. **Media Gallery Interface**: Professional display of uploaded content
-3. **User Dashboard**: Memorial management and account settings
-4. **Memorial Display Pages**: Beautiful public-facing memorial presentations
+1. **Database Client Implementation**: DynamoCommentsClient and DynamoLikesClient with full CRUD operations
+2. **API Endpoint Development**: REST APIs for comments and likes with proper authorization
+3. **UI Component Development**: LikeButton, CommentsSection, CommentsModal with amber theme integration
+4. **Memory Wall Integration**: Add social functionality to existing memory cards with optimistic updates
+
+**Secondary Focus**: User Interface Expansion
+
+5. **Memorial Creation Wizard**: Multi-step form integrating photo uploads
+6. **Media Gallery Interface**: Professional display of uploaded content with social features
+7. **User Dashboard**: Memorial management and account settings
+8. **Memorial Display Pages**: Beautiful public-facing memorial presentations
 
 ### **S3 Upload System - Fully Resolved** ✅
 
