@@ -21,7 +21,9 @@ interface MemoryCardSocialProps {
 }
 
 // Type guard to check if media has social data
-function hassSocialData(media: MediaRecordWithSocial | MediaRecord): media is MediaRecordWithSocial {
+function hassSocialData(
+  media: MediaRecordWithSocial | MediaRecord
+): media is MediaRecordWithSocial {
   return 'likesCount' in media;
 }
 
@@ -42,7 +44,9 @@ export function MemoryCardSocial({
   );
 
   const initialLiked = hassSocialData(media) ? media.userHasLiked : false;
-  const recentComments = hassSocialData(media) ? media.recentComments : undefined;
+  const recentComments = hassSocialData(media)
+    ? media.recentComments
+    : undefined;
 
   const handleLikeCountChange = (newCount: number) => {
     setLocalLikesCount(newCount);
@@ -63,15 +67,15 @@ export function MemoryCardSocial({
           onCountChange={handleLikeCountChange}
           compact
         />
-        
+
         <Button
-          variant="ghost"
-          size="sm"
+          variant='ghost'
+          size='sm'
           onClick={handleCommentsClick}
-          className="h-8 px-2 gap-1 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+          className='h-8 px-2 gap-1 hover:bg-blue-50 hover:text-blue-600 transition-colors'
         >
-          <MessageCircle className="w-3 h-3" />
-          <span className="text-xs">{localCommentsCount}</span>
+          <MessageCircle className='w-3 h-3' />
+          <span className='text-xs'>{localCommentsCount}</span>
         </Button>
       </div>
     );
@@ -80,8 +84,8 @@ export function MemoryCardSocial({
   return (
     <div className={cn('space-y-3', className)}>
       {/* Social Actions */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className='flex items-center justify-between'>
+        <div className='flex items-center gap-3'>
           <LikeButton
             memorialId={memorialId}
             mediaId={media.uuid}
@@ -89,15 +93,15 @@ export function MemoryCardSocial({
             initialCount={localLikesCount}
             onCountChange={handleLikeCountChange}
           />
-          
+
           <Button
-            variant="ghost"
-            size="sm"
+            variant='ghost'
+            size='sm'
             onClick={handleCommentsClick}
-            className="gap-1.5 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+            className='gap-1.5 hover:bg-blue-50 hover:text-blue-600 transition-colors'
           >
-            <MessageCircle className="w-4 h-4" />
-            <span className="text-sm">{localCommentsCount}</span>
+            <MessageCircle className='w-4 h-4' />
+            <span className='text-sm'>{localCommentsCount}</span>
           </Button>
         </div>
 

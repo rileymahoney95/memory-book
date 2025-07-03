@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuthentication, createAuthErrorResponse } from '@/lib/auth-utils';
+import {
+  requireAuthentication,
+  createAuthErrorResponse,
+} from '@/lib/auth-utils';
 import { DynamoCommentsClient } from '@/lib/dynamo/comments-client';
 import {
   createCommentSchema,
@@ -43,10 +46,10 @@ export async function POST(
     const session = await requireAuthentication();
 
     // Validate route parameters
-    const validatedParams = await validateRouteParams(
+    const validatedParams = (await validateRouteParams(
       params,
       commentRouteParamsSchema
-    ) as CommentRouteParams;
+    )) as CommentRouteParams;
     const { memorialId, mediaId } = validatedParams;
 
     // Parse and validate request body
@@ -63,7 +66,13 @@ export async function POST(
 
       const errorResponse = handleValidationError(validationResult.error);
       const duration = Date.now() - startTime;
-      logApiResponse('POST', '/api/comments/[memorialId]/[mediaId]', 400, duration, session.user.id);
+      logApiResponse(
+        'POST',
+        '/api/comments/[memorialId]/[mediaId]',
+        400,
+        duration,
+        session.user.id
+      );
       return NextResponse.json(errorResponse, { status: 400 });
     }
 
@@ -80,7 +89,13 @@ export async function POST(
       });
 
       const duration = Date.now() - startTime;
-      logApiResponse('POST', '/api/comments/[memorialId]/[mediaId]', 429, duration, session.user.id);
+      logApiResponse(
+        'POST',
+        '/api/comments/[memorialId]/[mediaId]',
+        429,
+        duration,
+        session.user.id
+      );
       return NextResponse.json(
         createRateLimitResponse(rateLimitCheck.resetTime!, 'comment'),
         { status: 429 }
@@ -100,11 +115,16 @@ export async function POST(
       });
 
       const duration = Date.now() - startTime;
-      logApiResponse('POST', '/api/comments/[memorialId]/[mediaId]', 403, duration, session.user.id);
-      return NextResponse.json(
-        createAccessDeniedResponse(mediaAccess.reason),
-        { status: 403 }
+      logApiResponse(
+        'POST',
+        '/api/comments/[memorialId]/[mediaId]',
+        403,
+        duration,
+        session.user.id
       );
+      return NextResponse.json(createAccessDeniedResponse(mediaAccess.reason), {
+        status: 403,
+      });
     }
 
     // Check comment permissions
@@ -128,7 +148,13 @@ export async function POST(
       });
 
       const duration = Date.now() - startTime;
-      logApiResponse('POST', '/api/comments/[memorialId]/[mediaId]', 403, duration, session.user.id);
+      logApiResponse(
+        'POST',
+        '/api/comments/[memorialId]/[mediaId]',
+        403,
+        duration,
+        session.user.id
+      );
       return NextResponse.json(
         createAccessDeniedResponse(commentPermissions.reason),
         { status: 403 }
@@ -148,7 +174,13 @@ export async function POST(
     });
 
     const duration = Date.now() - startTime;
-    logApiResponse('POST', '/api/comments/[memorialId]/[mediaId]', 201, duration, session.user.id);
+    logApiResponse(
+      'POST',
+      '/api/comments/[memorialId]/[mediaId]',
+      201,
+      duration,
+      session.user.id
+    );
 
     return NextResponse.json(
       {
@@ -163,7 +195,12 @@ export async function POST(
 
     // Handle authentication errors
     if (error instanceof Error && error.message === 'Authentication required') {
-      logApiResponse('POST', '/api/comments/[memorialId]/[mediaId]', 401, duration);
+      logApiResponse(
+        'POST',
+        '/api/comments/[memorialId]/[mediaId]',
+        401,
+        duration
+      );
       return createAuthErrorResponse();
     }
 
@@ -174,7 +211,12 @@ export async function POST(
       action: 'create_comment_failed',
     });
 
-    logApiResponse('POST', '/api/comments/[memorialId]/[mediaId]', 500, duration);
+    logApiResponse(
+      'POST',
+      '/api/comments/[memorialId]/[mediaId]',
+      500,
+      duration
+    );
 
     return NextResponse.json(
       {
@@ -201,24 +243,31 @@ export async function GET(
     logApiRequest('GET', '/api/comments/[memorialId]/[mediaId]');
 
     // Validate route parameters
-    const validatedParams = await validateRouteParams(
+    const validatedParams = (await validateRouteParams(
       params,
       commentRouteParamsSchema
-    ) as CommentRouteParams;
+    )) as CommentRouteParams;
     const { memorialId, mediaId } = validatedParams;
 
     // Parse and validate query parameters
     const searchParams = request.nextUrl.searchParams;
-    const queryValidation = getCommentsQuerySchema.safeParse({
+    const queryData = {
       limit: searchParams.get('limit'),
-      lastKey: searchParams.get('lastKey'),
+      lastKey: searchParams.get('lastKey') || undefined, // Convert null to undefined
       sortOrder: searchParams.get('sortOrder'),
-    });
+    };
+
+    const queryValidation = getCommentsQuerySchema.safeParse(queryData);
 
     if (!queryValidation.success) {
       const errorResponse = handleValidationError(queryValidation.error);
       const duration = Date.now() - startTime;
-      logApiResponse('GET', '/api/comments/[memorialId]/[mediaId]', 400, duration);
+      logApiResponse(
+        'GET',
+        '/api/comments/[memorialId]/[mediaId]',
+        400,
+        duration
+      );
       return NextResponse.json(errorResponse, { status: 400 });
     }
 
@@ -240,11 +289,16 @@ export async function GET(
       });
 
       const duration = Date.now() - startTime;
-      logApiResponse('GET', '/api/comments/[memorialId]/[mediaId]', 403, duration, session?.user?.id);
-      return NextResponse.json(
-        createAccessDeniedResponse(mediaAccess.reason),
-        { status: 403 }
+      logApiResponse(
+        'GET',
+        '/api/comments/[memorialId]/[mediaId]',
+        403,
+        duration,
+        session?.user?.id
       );
+      return NextResponse.json(createAccessDeniedResponse(mediaAccess.reason), {
+        status: 403,
+      });
     }
 
     // Check comment read permissions
@@ -268,7 +322,13 @@ export async function GET(
       });
 
       const duration = Date.now() - startTime;
-      logApiResponse('GET', '/api/comments/[memorialId]/[mediaId]', 403, duration, session?.user?.id);
+      logApiResponse(
+        'GET',
+        '/api/comments/[memorialId]/[mediaId]',
+        403,
+        duration,
+        session?.user?.id
+      );
       return NextResponse.json(
         createAccessDeniedResponse(commentPermissions.reason),
         { status: 403 }
@@ -286,7 +346,13 @@ export async function GET(
     });
 
     const duration = Date.now() - startTime;
-    logApiResponse('GET', '/api/comments/[memorialId]/[mediaId]', 200, duration, session?.user?.id);
+    logApiResponse(
+      'GET',
+      '/api/comments/[memorialId]/[mediaId]',
+      200,
+      duration,
+      session?.user?.id
+    );
 
     return NextResponse.json({
       comments: result.comments,
@@ -304,7 +370,12 @@ export async function GET(
       action: 'get_comments_failed',
     });
 
-    logApiResponse('GET', '/api/comments/[memorialId]/[mediaId]', 500, duration);
+    logApiResponse(
+      'GET',
+      '/api/comments/[memorialId]/[mediaId]',
+      500,
+      duration
+    );
 
     return NextResponse.json(
       {

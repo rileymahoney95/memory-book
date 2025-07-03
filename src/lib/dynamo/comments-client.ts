@@ -102,7 +102,7 @@ export class DynamoCommentsClient extends BaseDynamoClient {
   }
 
   async updateComment(params: UpdateCommentParams): Promise<CommentRecord> {
-    const { memorialId, mediaId, commentId, content, userId, editReason } = params;
+    const { memorialId, mediaId, commentId, content, userId } = params;
     const now = new Date().toISOString();
 
     try {
@@ -120,7 +120,6 @@ export class DynamoCommentsClient extends BaseDynamoClient {
       const editHistoryEntry: EditHistoryEntry = {
         editedAt: now,
         previousContent: currentComment.content,
-        ...(editReason && { editReason }),
       };
 
       const editHistory = [...(currentComment.editHistory || []), editHistoryEntry];

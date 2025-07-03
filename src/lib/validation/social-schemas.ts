@@ -9,13 +9,6 @@ const sanitizeComment = (input: string) => {
     .substring(0, 1000); // Limit to 1000 characters
 };
 
-const sanitizeEditReason = (input: string) => {
-  return input
-    .trim()
-    .replace(/[<>]/g, '') // Remove potential XSS characters
-    .substring(0, 200); // Limit to 200 characters
-};
-
 // UUID validation helper
 const uuidSchema = z
   .string()
@@ -39,11 +32,6 @@ export const updateCommentSchema = z.object({
     .min(1, 'Comment cannot be empty')
     .max(1000, 'Comment must be 1000 characters or less')
     .transform(sanitizeComment),
-  editReason: z
-    .string()
-    .max(200, 'Edit reason must be 200 characters or less')
-    .optional()
-    .transform((val) => (val ? sanitizeEditReason(val) : undefined)),
 });
 
 // Query parameter validation schemas
@@ -68,10 +56,7 @@ export const getCommentsQuerySchema = z.object({
         return undefined;
       }
     }),
-  sortOrder: z
-    .enum(['asc', 'desc'])
-    .optional()
-    .default('desc'),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
 });
 
 export const getLikesQuerySchema = z.object({
@@ -146,7 +131,9 @@ export type CreateCommentInput = z.infer<typeof createCommentSchema>;
 export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;
 export type GetCommentsQuery = z.infer<typeof getCommentsQuerySchema>;
 export type GetLikesQuery = z.infer<typeof getLikesQuerySchema>;
-export type GetMediaWithSocialQuery = z.infer<typeof getMediaWithSocialQuerySchema>;
+export type GetMediaWithSocialQuery = z.infer<
+  typeof getMediaWithSocialQuerySchema
+>;
 export type CommentRouteParams = z.infer<typeof commentRouteParamsSchema>;
 export type LikeRouteParams = z.infer<typeof likeRouteParamsSchema>;
 export type MediaRouteParams = z.infer<typeof mediaRouteParamsSchema>;
@@ -191,9 +178,6 @@ export const contentValidationRules = {
       /on\w+\s*=/gi, // Event handlers
     ],
   },
-  editReason: {
-    maxLength: 200,
-  },
 };
 
 // Helper function to validate content against forbidden patterns
@@ -210,10 +194,10 @@ export async function validateRouteParams<T extends z.ZodSchema>(
 ): Promise<z.infer<T>> {
   const resolvedParams = await params;
   const result = schema.safeParse(resolvedParams);
-  
+
   if (!result.success) {
     throw new Error(`Invalid route parameters: ${result.error.message}`);
   }
-  
+
   return result.data;
 }

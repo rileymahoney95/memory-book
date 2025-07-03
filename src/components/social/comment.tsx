@@ -18,7 +18,7 @@ interface CommentProps {
   comment: CommentRecord;
   currentUserId?: string;
   isMemorialOwner?: boolean;
-  onEdit?: (commentId: string, newContent: string, editReason?: string) => Promise<void>;
+  onEdit?: (commentId: string, newContent: string) => Promise<void>;
   onDelete?: (commentId: string) => Promise<void>;
   className?: string;
 }
@@ -42,19 +42,19 @@ function getContributorName(comment: CommentRecord): string {
 function getInitials(comment: CommentRecord): string {
   const firstName = comment.userFirstName?.trim();
   const lastName = comment.userLastName?.trim();
-  
+
   if (firstName && lastName) {
     return `${firstName[0]}${lastName[0]}`.toUpperCase();
   }
-  
+
   if (firstName) {
     return firstName.slice(0, 2).toUpperCase();
   }
-  
+
   if (lastName) {
     return lastName.slice(0, 2).toUpperCase();
   }
-  
+
   return 'AN';
 }
 
@@ -102,7 +102,6 @@ export function Comment({
 }: CommentProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(comment.content);
-  const [editReason, setEditReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -124,13 +123,11 @@ export function Comment({
   const handleEditStart = () => {
     setIsEditing(true);
     setEditContent(comment.content);
-    setEditReason('');
   };
 
   const handleEditCancel = () => {
     setIsEditing(false);
     setEditContent(comment.content);
-    setEditReason('');
   };
 
   const handleEditSubmit = async () => {
@@ -141,9 +138,8 @@ export function Comment({
 
     setIsSubmitting(true);
     try {
-      await onEdit(comment.commentId, editContent.trim(), editReason.trim() || undefined);
+      await onEdit(comment.commentId, editContent.trim());
       setIsEditing(false);
-      setEditReason('');
     } catch (error) {
       console.error('Failed to edit comment:', error);
     } finally {
@@ -152,7 +148,10 @@ export function Comment({
   };
 
   const handleDelete = async () => {
-    if (!onDelete || !confirm('Are you sure you want to delete this comment?')) {
+    if (
+      !onDelete ||
+      !confirm('Are you sure you want to delete this comment?')
+    ) {
       return;
     }
 
@@ -177,8 +176,13 @@ export function Comment({
 
   if (isDeleting) {
     return (
-      <div className={cn('animate-pulse opacity-50 p-4 rounded-lg border', className)}>
-        <div className="text-center text-sm text-muted-foreground">
+      <div
+        className={cn(
+          'animate-pulse opacity-50 p-4 rounded-lg border',
+          className
+        )}
+      >
+        <div className='text-center text-sm text-muted-foreground'>
           Deleting comment...
         </div>
       </div>
@@ -187,77 +191,68 @@ export function Comment({
 
   return (
     <div className={cn('space-y-2', className)}>
-      <div className="flex items-start gap-3">
-        <Avatar className="w-8 h-8 flex-shrink-0">
-          <AvatarFallback className="text-xs bg-muted">
+      <div className='flex items-start gap-3'>
+        <Avatar className='w-8 h-8 flex-shrink-0'>
+          <AvatarFallback className='text-xs bg-muted'>
             {getInitials(comment)}
           </AvatarFallback>
         </Avatar>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="font-medium text-sm text-foreground">
+        <div className='flex-1 min-w-0'>
+          <div className='flex items-center gap-2 mb-1'>
+            <span className='font-medium text-sm text-foreground'>
               {getContributorName(comment)}
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className='text-xs text-muted-foreground'>
               {formatTimestamp(comment.createdAt)}
             </span>
             {hasEditHistory && (
-              <span className="text-xs text-muted-foreground italic">
+              <span className='text-xs text-muted-foreground italic'>
                 (edited)
               </span>
             )}
           </div>
 
           {isEditing ? (
-            <div className="space-y-2">
+            <div className='space-y-2'>
               <Textarea
                 ref={textareaRef}
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 onKeyDown={handleKeyDown}
-                className="min-h-[60px] resize-none"
-                placeholder="Edit your comment..."
+                className='min-h-[60px] resize-none'
+                placeholder='Edit your comment...'
                 maxLength={1000}
                 disabled={isSubmitting}
               />
-              
-              <Textarea
-                value={editReason}
-                onChange={(e) => setEditReason(e.target.value)}
-                className="min-h-[40px] resize-none text-sm"
-                placeholder="Reason for edit (optional)"
-                maxLength={200}
-                disabled={isSubmitting}
-              />
 
-              <div className="flex items-center gap-2">
+              <div className='flex items-center gap-2'>
                 <Button
-                  size="sm"
+                  size='sm'
                   onClick={handleEditSubmit}
                   disabled={isSubmitting || editContent.trim().length === 0}
-                  className="h-7 px-2"
+                  className='h-7 px-2'
                 >
-                  <Check className="w-3 h-3 mr-1" />
+                  <Check className='w-3 h-3 mr-1' />
                   {isSubmitting ? 'Saving...' : 'Save'}
                 </Button>
                 <Button
-                  size="sm"
-                  variant="ghost"
+                  size='sm'
+                  variant='ghost'
                   onClick={handleEditCancel}
                   disabled={isSubmitting}
-                  className="h-7 px-2"
+                  className='h-7 px-2'
                 >
-                  <X className="w-3 h-3 mr-1" />
+                  <X className='w-3 h-3 mr-1' />
                   Cancel
                 </Button>
-                <div className="text-xs text-muted-foreground ml-auto">
+                <div className='text-xs text-muted-foreground ml-auto'>
                   {editContent.length}/1000
                 </div>
               </div>
             </div>
           ) : (
-            <div className="text-sm text-foreground whitespace-pre-wrap break-words">
+            <div className='text-sm text-foreground whitespace-pre-wrap break-words'>
               {comment.content}
             </div>
           )}
@@ -267,27 +262,27 @@ export function Comment({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                variant='ghost'
+                size='sm'
+                className='h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity'
               >
-                <MoreHorizontal className="w-3 h-3" />
-                <span className="sr-only">Comment options</span>
+                <MoreHorizontal className='w-3 h-3' />
+                <span className='sr-only'>Comment options</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-32">
+            <DropdownMenuContent align='end' className='w-32'>
               {canEdit && (
                 <DropdownMenuItem onClick={handleEditStart}>
-                  <Edit2 className="w-3 h-3 mr-2" />
+                  <Edit2 className='w-3 h-3 mr-2' />
                   Edit
                 </DropdownMenuItem>
               )}
               {canDelete && (
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   onClick={handleDelete}
-                  className="text-destructive focus:text-destructive"
+                  className='text-destructive focus:text-destructive'
                 >
-                  <Trash2 className="w-3 h-3 mr-2" />
+                  <Trash2 className='w-3 h-3 mr-2' />
                   Delete
                 </DropdownMenuItem>
               )}

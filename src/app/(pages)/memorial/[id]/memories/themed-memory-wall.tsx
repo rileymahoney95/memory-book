@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { MediaRecordWithSocial } from '@/lib/dynamo/types/media-with-social';
 import { createPortal } from 'react-dom';
@@ -48,6 +48,52 @@ interface ThemedMemoryWallProps {
   currentUserId?: string;
 }
 
+// Convert function outside component to avoid recreating on every render
+const convertMediaRecordToMemory = (record: MediaRecordWithSocial): Memory => {
+  // Format contributor name properly, handling undefined values
+  const getContributorName = () => {
+    const firstName = record.contributorFirstName?.trim();
+    const lastName = record.contributorLastName?.trim();
+
+    if (!firstName && !lastName) {
+      return 'Anonymous';
+    }
+
+    if (firstName && lastName) {
+      return `${firstName} ${lastName.charAt(0)}.`;
+    }
+
+    return firstName || lastName || 'Anonymous';
+  };
+
+  // Social data is now directly available from MediaRecordWithSocial
+  return {
+    id: record.uuid,
+    type: record.mediaType as 'image' | 'video' | 'audio' | 'text',
+    caption: record.caption,
+    author: {
+      name: getContributorName(),
+      relationship: 'Family',
+    },
+    date: new Date(record.createdAt).toLocaleDateString('en-US', {
+      month: 'numeric',
+      day: 'numeric',
+      year: 'numeric',
+    }),
+    likes: record.likesCount,
+    comments: record.commentsCount,
+    userHasLiked: record.userHasLiked,
+    recentComments: record.recentComments || [],
+    recentLikes: record.recentLikes || [],
+    s3Key: record.s3Key,
+    processedKey: record.processedKey,
+    thumbnailKey: record.thumbnailKey,
+    processingStatus: record.processingStatus,
+    originalFileName: record.originalFileName,
+    duration: record.duration,
+  };
+};
+
 export default function ThemedMemoryWall({
   initialItems,
   memorialId,
@@ -57,52 +103,6 @@ export default function ThemedMemoryWall({
   currentUserId,
 }: ThemedMemoryWallProps) {
   const router = useRouter();
-  const convertMediaRecordToMemory = (
-    record: MediaRecordWithSocial
-  ): Memory => {
-    // Format contributor name properly, handling undefined values
-    const getContributorName = () => {
-      const firstName = record.contributorFirstName?.trim();
-      const lastName = record.contributorLastName?.trim();
-
-      if (!firstName && !lastName) {
-        return 'Anonymous';
-      }
-
-      if (firstName && lastName) {
-        return `${firstName} ${lastName.charAt(0)}.`;
-      }
-
-      return firstName || lastName || 'Anonymous';
-    };
-
-    // Social data is now directly available from MediaRecordWithSocial
-    return {
-      id: record.uuid,
-      type: record.mediaType as 'image' | 'video' | 'audio' | 'text',
-      caption: record.caption,
-      author: {
-        name: getContributorName(),
-        relationship: 'Family',
-      },
-      date: new Date(record.createdAt).toLocaleDateString('en-US', {
-        month: 'numeric',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-      likes: record.likesCount,
-      comments: record.commentsCount,
-      userHasLiked: record.userHasLiked,
-      recentComments: record.recentComments || [],
-      recentLikes: record.recentLikes || [],
-      s3Key: record.s3Key,
-      processedKey: record.processedKey,
-      thumbnailKey: record.thumbnailKey,
-      processingStatus: record.processingStatus,
-      originalFileName: record.originalFileName,
-      duration: record.duration,
-    };
-  };
 
   // Keep both the original social data and converted memories
   const [originalRecords, setOriginalRecords] =
@@ -133,47 +133,50 @@ export default function ThemedMemoryWall({
   const [socialErrors, setSocialErrors] = useState<Record<string, string>>({});
 
   // Helper function to handle social data updates
-  const handleSocialUpdate = (
-    mediaId: string,
-    updates: Partial<{
-      likesCount: number;
-      commentsCount: number;
-      userHasLiked: boolean;
-    }>
-  ) => {
-    // Update the converted memories
-    setMemories((prev) =>
-      prev.map((memory) =>
-        memory.id === mediaId
-          ? {
-              ...memory,
-              likes: updates.likesCount ?? memory.likes,
-              comments: updates.commentsCount ?? memory.comments,
-              userHasLiked: updates.userHasLiked ?? memory.userHasLiked,
-            }
-          : memory
-      )
-    );
+  const handleSocialUpdate = useCallback(
+    (
+      mediaId: string,
+      updates: Partial<{
+        likesCount: number;
+        commentsCount: number;
+        userHasLiked: boolean;
+      }>
+    ) => {
+      // Update the converted memories
+      setMemories((prev) =>
+        prev.map((memory) =>
+          memory.id === mediaId
+            ? {
+                ...memory,
+                likes: updates.likesCount ?? memory.likes,
+                comments: updates.commentsCount ?? memory.comments,
+                userHasLiked: updates.userHasLiked ?? memory.userHasLiked,
+              }
+            : memory
+        )
+      );
 
-    // Update the original records to maintain consistency
-    setOriginalRecords((prev) =>
-      prev.map((record) =>
-        record.uuid === mediaId
-          ? {
-              ...record,
-              likesCount: updates.likesCount ?? record.likesCount,
-              commentsCount: updates.commentsCount ?? record.commentsCount,
-              userHasLiked: updates.userHasLiked ?? record.userHasLiked,
-            }
-          : record
-      )
-    );
-  };
+      // Update the original records to maintain consistency
+      setOriginalRecords((prev) =>
+        prev.map((record) =>
+          record.uuid === mediaId
+            ? {
+                ...record,
+                likesCount: updates.likesCount ?? record.likesCount,
+                commentsCount: updates.commentsCount ?? record.commentsCount,
+                userHasLiked: updates.userHasLiked ?? record.userHasLiked,
+              }
+            : record
+        )
+      );
+    },
+    []
+  ); // Empty dependency array since we're using functional updates
 
   const observer = useRef<IntersectionObserver | null>(null);
   const lastItemRef = useRef<HTMLDivElement | null>(null);
 
-  const fetchMoreItems = async () => {
+  const fetchMoreItems = useCallback(async () => {
     if (loading || !hasMore) return;
 
     setLoading(true);
@@ -191,17 +194,23 @@ export default function ThemedMemoryWall({
       const newRecords: MediaRecordWithSocial[] = data.items;
       const newMemories = newRecords.map(convertMediaRecordToMemory);
 
-      const existingIds = new Set(memories.map((memory) => memory.id));
-      const uniqueNewRecords = newRecords.filter(
-        (record) => !existingIds.has(record.uuid)
-      );
-      const uniqueNewMemories = newMemories.filter(
-        (memory: Memory) => !existingIds.has(memory.id)
-      );
+      // Use functional updates to avoid dependency on current state
+      setOriginalRecords((prev) => {
+        const existingIds = new Set(prev.map((record) => record.uuid));
+        const uniqueNewRecords = newRecords.filter(
+          (record) => !existingIds.has(record.uuid)
+        );
+        return [...prev, ...uniqueNewRecords];
+      });
 
-      // Update both the original records and converted memories
-      setOriginalRecords((prev) => [...prev, ...uniqueNewRecords]);
-      setMemories((prev) => [...prev, ...uniqueNewMemories]);
+      setMemories((prev) => {
+        const existingIds = new Set(prev.map((memory) => memory.id));
+        const uniqueNewMemories = newMemories.filter(
+          (memory: Memory) => !existingIds.has(memory.id)
+        );
+        return [...prev, ...uniqueNewMemories];
+      });
+
       setLastKey(data.lastKey);
       setHasMore(!!data.lastKey);
     } catch (error) {
@@ -209,7 +218,7 @@ export default function ThemedMemoryWall({
     } finally {
       setLoading(false);
     }
-  };
+  }, [loading, hasMore, lastKey, memorialId]);
 
   useEffect(() => {
     if (loading) return;
@@ -222,16 +231,19 @@ export default function ThemedMemoryWall({
       }
     });
 
-    if (lastItemRef.current) {
-      observer.current.observe(lastItemRef.current);
-    }
-
     return () => {
       if (observer.current) {
         observer.current.disconnect();
       }
     };
-  }, [loading, hasMore, lastItemRef.current]);
+  }, [loading, hasMore, fetchMoreItems]);
+
+  // Separate effect to handle ref changes
+  useEffect(() => {
+    if (observer.current && lastItemRef.current) {
+      observer.current.observe(lastItemRef.current);
+    }
+  }, [filteredMemories.length]); // Only re-observe when items change
 
   useEffect(() => {
     let filtered = memories;
@@ -264,36 +276,40 @@ export default function ThemedMemoryWall({
     setFilteredMemories(filtered);
   }, [memories, searchQuery, activeFilter]);
 
-  const handleMemoryClick = (memory: Memory) => {
+  const handleMemoryClick = useCallback((memory: Memory) => {
     setSelectedMemory(memory);
     setIsModalOpen(true);
     document.body.style.overflow = 'hidden';
-  };
+  }, []);
 
-  const closeModal = () => {
+  const closeModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedMemory(null);
     document.body.style.overflow = 'auto';
-  };
+  }, []);
 
-  const navigateMemory = (direction: 'prev' | 'next') => {
-    if (!selectedMemory) return;
+  const navigateMemory = useCallback(
+    (direction: 'prev' | 'next') => {
+      if (!selectedMemory) return;
 
-    const currentIndex = filteredMemories.findIndex(
-      (memory) => memory.id === selectedMemory.id
-    );
-    if (currentIndex === -1) return;
+      const currentIndex = filteredMemories.findIndex(
+        (memory) => memory.id === selectedMemory.id
+      );
+      if (currentIndex === -1) return;
 
-    let newIndex;
-    if (direction === 'next') {
-      newIndex = (currentIndex + 1) % filteredMemories.length;
-    } else {
-      newIndex =
-        (currentIndex - 1 + filteredMemories.length) % filteredMemories.length;
-    }
+      let newIndex;
+      if (direction === 'next') {
+        newIndex = (currentIndex + 1) % filteredMemories.length;
+      } else {
+        newIndex =
+          (currentIndex - 1 + filteredMemories.length) %
+          filteredMemories.length;
+      }
 
-    setSelectedMemory(filteredMemories[newIndex]);
-  };
+      setSelectedMemory(filteredMemories[newIndex]);
+    },
+    [selectedMemory, filteredMemories]
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -312,7 +328,7 @@ export default function ThemedMemoryWall({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isModalOpen, selectedMemory]);
+  }, [isModalOpen, closeModal, navigateMemory]);
 
   // Using imported CloudFront utility
 
@@ -446,18 +462,21 @@ export default function ThemedMemoryWall({
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
-  const openDeleteDialog = (memory: Memory) => {
-    if (!isOwner) return;
-    setMemoryToDelete(memory);
-    setDeleteDialogOpen(true);
-  };
+  const openDeleteDialog = useCallback(
+    (memory: Memory) => {
+      if (!isOwner) return;
+      setMemoryToDelete(memory);
+      setDeleteDialogOpen(true);
+    },
+    [isOwner]
+  );
 
-  const closeDeleteDialog = () => {
+  const closeDeleteDialog = useCallback(() => {
     setDeleteDialogOpen(false);
     setMemoryToDelete(null);
-  };
+  }, []);
 
-  const confirmDelete = async () => {
+  const confirmDelete = useCallback(async () => {
     if (!memoryToDelete) return;
 
     setDeletingMemories((prev) => new Set([...prev, memoryToDelete.id]));
@@ -499,7 +518,53 @@ export default function ThemedMemoryWall({
         return newSet;
       });
     }
-  };
+  }, [memoryToDelete, memorialId, closeDeleteDialog]);
+
+  // Stable callback handler for likes to prevent infinite loops
+  const handleLikeCountChange = useCallback(
+    (mediaId: string, newCount: number) => {
+      handleSocialUpdate(mediaId, { likesCount: newCount });
+    },
+    [handleSocialUpdate]
+  );
+
+  // Handle comment count changes to keep the main page data fresh
+  const handleCommentsCountChange = useCallback(
+    (mediaId: string, newCount: number) => {
+      handleSocialUpdate(mediaId, { commentsCount: newCount });
+    },
+    [handleSocialUpdate]
+  );
+
+  // Enhanced handler for comments modal that updates both count and comments data
+  const handleCommentsModalCountChange = useCallback(
+    (newCount: number, newComments?: any[]) => {
+      if (commentsModalOpen) {
+        handleCommentsCountChange(commentsModalOpen, newCount);
+
+        // Update the original records with fresh comment data if provided
+        if (newComments) {
+          setOriginalRecords((prev) =>
+            prev.map((record) =>
+              record.uuid === commentsModalOpen
+                ? {
+                    ...record,
+                    recentComments: newComments.slice(0, 3), // Keep only first 3 for preview
+                    commentsCount: newCount,
+                  }
+                : record
+            )
+          );
+        }
+      }
+    },
+    [commentsModalOpen, handleCommentsCountChange]
+  );
+
+  // When comments modal closes, clean up modal state
+  const handleCommentsModalClose = useCallback(() => {
+    setCommentsModalOpen(null);
+  }, []);
 
   const renderMemoryCard = (memory: Memory, index: number) => {
     const isLastItem = index === filteredMemories.length - 1;
@@ -722,7 +787,7 @@ export default function ThemedMemoryWall({
               }
               memorialId={memorialId}
               currentUserId={currentUserId}
-              onCommentsModalOpen={(mediaId) => setCommentsModalOpen(mediaId)}
+              onCommentsModalOpen={setCommentsModalOpen}
               compact
             />
           </div>
@@ -1063,9 +1128,7 @@ export default function ThemedMemoryWall({
                           initialLiked={selectedMemory.userHasLiked || false}
                           initialCount={selectedMemory.likes}
                           onCountChange={(newCount) =>
-                            handleSocialUpdate(selectedMemory.id, {
-                              likesCount: newCount,
-                            })
+                            handleLikeCountChange(selectedMemory.id, newCount)
                           }
                           className='text-white hover:text-red-400'
                         />
@@ -1106,10 +1169,89 @@ export default function ThemedMemoryWall({
                         currentUserId={currentUserId}
                         currentUserName='Current User'
                         className='text-white'
+                        onCommentsChange={(newCount, newComments) => {
+                          handleCommentsCountChange(
+                            selectedMemory.id,
+                            newCount
+                          );
+                          // Update recentComments for this memory in local state
+                          if (newComments) {
+                            setOriginalRecords((prev) =>
+                              prev.map((record) =>
+                                record.uuid === selectedMemory.id
+                                  ? {
+                                      ...record,
+                                      recentComments: newComments.slice(0, 3),
+                                      commentsCount: newCount,
+                                    }
+                                  : record
+                              )
+                            );
+                          }
+                        }}
                       />
                     </div>
                   </div>
                 )}
+              </div>
+            </div>,
+            document.body
+          )}
+
+        {/* Comments Modal */}
+        {commentsModalOpen &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className='fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50'
+              onClick={handleCommentsModalClose}
+            >
+              <div
+                className='relative w-full max-w-2xl max-h-[80vh] bg-white rounded-lg shadow-xl overflow-hidden'
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Header */}
+                <div className='flex items-center justify-between p-4 border-b border-gray-200'>
+                  <h3 className='text-lg font-semibold text-gray-900'>
+                    Comments
+                  </h3>
+                  <button
+                    onClick={handleCommentsModalClose}
+                    className='p-2 hover:bg-gray-100 rounded-full transition-colors'
+                  >
+                    <svg
+                      className='h-5 w-5 text-gray-500'
+                      fill='none'
+                      viewBox='0 0 24 24'
+                      stroke='currentColor'
+                    >
+                      <path
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                        strokeWidth={2}
+                        d='M6 18L18 6M6 6l12 12'
+                      />
+                    </svg>
+                  </button>
+                </div>
+
+                {/* Comments Content */}
+                <div className='p-4 overflow-y-auto max-h-[calc(80vh-80px)]'>
+                  {commentsModalOpen && (
+                    <CommentsSection
+                      memorialId={memorialId}
+                      mediaId={commentsModalOpen}
+                      initialComments={
+                        originalRecords.find(
+                          (r) => r.uuid === commentsModalOpen
+                        )?.recentComments || []
+                      }
+                      currentUserId={currentUserId}
+                      currentUserName='Current User'
+                      onCommentsChange={handleCommentsModalCountChange}
+                    />
+                  )}
+                </div>
               </div>
             </div>,
             document.body

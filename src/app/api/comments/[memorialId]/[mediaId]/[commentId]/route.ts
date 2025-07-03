@@ -181,7 +181,6 @@ export async function PUT(
       commentId,
       content: validatedData.content,
       userId: session.user.id,
-      editReason: validatedData.editReason,
     });
 
     const duration = Date.now() - startTime;
