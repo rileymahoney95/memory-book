@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { requireAuthentication } from '@/lib/auth-utils-server';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
+import { checkMemorialAccess } from '@/lib/permissions/memorial-access';
+import { 
+  checkMediaPermissions, 
+  validateMediaRecord, 
+  createMediaPermissionError,
+  type PermissionCheckContext 
+} from '@/lib/permissions/media-permissions';
 
 export async function DELETE(
   request: NextRequest,
@@ -13,45 +19,50 @@ export async function DELETE(
     const { memorialId, uuid } = resolvedParams;
 
     // Verify authentication
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const session = await requireAuthentication();
 
-    // Verify memorial ownership
+    // Initialize clients
     const memorialsClient = new DynamoMemorialsClient();
-    const memorial = await memorialsClient.getMemorial(memorialId);
+    const mediaClient = new DynamoMediaClient();
 
-    if (!memorial) {
-      return NextResponse.json({ error: 'Memorial not found' }, { status: 404 });
-    }
-
-    if (memorial.ownerUserId !== session.user.id) {
-      console.warn('Unauthorized media deletion attempt', {
-        endpoint: '/api/media/[memorialId]/[uuid]/delete',
-        memorialId,
-        uuid,
-        userId: session.user.id,
-        actualOwner: memorial.ownerUserId,
-      });
-      
+    // Verify memorial exists and get access level
+    const memorialAccess = await checkMemorialAccess(memorialId, session, 'contributor');
+    
+    if (!memorialAccess.hasAccess || !memorialAccess.memorial) {
       return NextResponse.json(
-        { error: 'Forbidden', message: 'You do not have permission to delete media from this memorial' },
-        { status: 403 }
+        { error: 'Memorial not found or access denied' },
+        { status: memorialAccess.memorial ? 403 : 404 }
       );
     }
 
-    // Check if media exists
-    const mediaClient = new DynamoMediaClient();
+    // Get media record
     const mediaRecord = await mediaClient.getMedia(memorialId, uuid);
     
-    if (!mediaRecord) {
-      return NextResponse.json({ error: 'Media not found' }, { status: 404 });
+    // Validate media record exists and is not deleted
+    const mediaValidation = validateMediaRecord(mediaRecord);
+    if (!mediaValidation.valid) {
+      return NextResponse.json(
+        { error: mediaValidation.reason },
+        { status: mediaValidation.reason === 'Media not found' ? 404 : 410 }
+      );
     }
 
-    // Check if media is already deleted (either by deletedAt field or status)
-    if (mediaRecord.deletedAt || mediaRecord.status === 'deleted') {
-      return NextResponse.json({ error: 'Media already deleted' }, { status: 410 });
+    // Check delete permissions using enhanced permission system
+    const permissionContext: PermissionCheckContext = {
+      userId: session.user.id,
+      media: mediaRecord!,
+      memorial: memorialAccess.memorial,
+      session,
+      action: 'delete'
+    };
+
+    const permissionResult = await checkMediaPermissions(permissionContext);
+    
+    if (!permissionResult.canDelete) {
+      return NextResponse.json(
+        createMediaPermissionError('delete', permissionResult.reason),
+        { status: 403 }
+      );
     }
 
     // Soft delete the media by setting deletedAt timestamp

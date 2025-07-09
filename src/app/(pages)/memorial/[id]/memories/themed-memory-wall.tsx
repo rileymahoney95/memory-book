@@ -13,6 +13,89 @@ import { MemoryCardSocial } from '@/components/social/memory-card-social';
 import { LikeButton } from '@/components/social/like-button';
 import { SocialStats } from '@/components/social/social-stats';
 import { CommentsSection } from '@/components/social/comments-section';
+import { useTextContent, getTextPreview } from '@/hooks/use-text-content';
+import { MediaActionMenu } from '@/components/media/media-action-menu';
+import { MediaEditModal } from '@/components/media/media-edit-modal';
+import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
+import { MediaUpdateInput } from '@/lib/validation/media-schemas';
+import { useToast } from '@/hooks/use-toast';
+import { retryMediaOperation, classifyError } from '@/lib/utils/retry';
+
+interface TextMemoryPreviewProps {
+  memory: Memory;
+}
+
+const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
+  const { content, loading, error } = useTextContent(memory.s3Key, memory.type === 'text');
+  
+  if (loading) {
+    return (
+      <div className='flex items-center justify-center h-full'>
+        <div className='text-center'>
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className='flex items-center justify-center h-full'>
+        <div className='text-center'>
+          <p>Error loading text</p>
+        </div>
+      </div>
+    );
+  }
+
+  const preview = getTextPreview(content);
+  
+  return (
+    <div className='flex items-center justify-center h-full p-4'>
+      <div className='w-full'>
+        {preview ? (
+          <div>
+            <p>{preview}</p>
+          </div>
+        ) : (
+          <div className='text-center'>
+            <p>No content</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const TextMemoryModal: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
+  const { content, loading, error } = useTextContent(memory.s3Key, memory.type === 'text');
+  
+  if (loading) {
+    return (
+      <div className='text-center p-8'>
+        <p>Loading story...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className='text-center p-8'>
+        <p>Unable to load story</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className='p-8 max-w-4xl mx-auto'>
+      <div className='max-h-96 overflow-y-auto'>
+        <div className='whitespace-pre-wrap'>
+          {content || 'No content available'}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 interface Memory {
   id: string;
@@ -46,6 +129,7 @@ interface ThemedMemoryWallProps {
   initialLastKey?: any;
   isOwner: boolean;
   currentUserId?: string;
+  memorial: MemorialRecord;
 }
 
 // Convert function outside component to avoid recreating on every render
@@ -101,8 +185,10 @@ export default function ThemedMemoryWall({
   initialLastKey,
   isOwner,
   currentUserId,
+  memorial,
 }: ThemedMemoryWallProps) {
   const router = useRouter();
+  const { toast } = useToast();
 
   // Keep both the original social data and converted memories
   const [originalRecords, setOriginalRecords] =
@@ -133,6 +219,11 @@ export default function ThemedMemoryWall({
   const [commentsModalClosing, setCommentsModalClosing] = useState(false);
   const [modalComments, setModalComments] = useState<any[]>([]);
   const [socialErrors, setSocialErrors] = useState<Record<string, string>>({});
+  
+  // Edit modal state
+  const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [updatingMemories, setUpdatingMemories] = useState<Set<string>>(new Set());
 
   // Helper function to handle social data updates
   const handleSocialUpdate = useCallback(
@@ -484,20 +575,26 @@ export default function ThemedMemoryWall({
     setDeletingMemories((prev) => new Set([...prev, memoryToDelete.id]));
 
     try {
-      // Use UUID-based delete URL
-      const deleteUrl = `/api/media/${memorialId}/${memoryToDelete.id}/delete`;
+      // Use retry mechanism for delete operation
+      await retryMediaOperation(async () => {
+        const deleteUrl = `/api/media/${memorialId}/${memoryToDelete.id}/delete`;
 
-      const response = await fetch(deleteUrl, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+        const response = await fetch(deleteUrl, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete memory');
-      }
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          const error = new Error(errorData.error || `HTTP ${response.status}: Failed to delete memory`);
+          (error as any).status = response.status;
+          throw error;
+        }
+
+        return response.json();
+      }, 'delete');
 
       // Remove the memory from both local states
       setMemories((prev) => prev.filter((m) => m.id !== memoryToDelete.id));
@@ -506,13 +603,34 @@ export default function ThemedMemoryWall({
       );
 
       closeDeleteDialog();
+      
+      // Show success toast
+      toast({
+        title: "Memory deleted successfully",
+        description: "The memory has been removed from the memorial.",
+      });
     } catch (error) {
       console.error('Error deleting memory:', error);
-      alert(
-        error instanceof Error
-          ? error.message
-          : 'Failed to delete memory. Please try again.'
+      
+      // Enhanced error handling with classification
+      const errorContext = classifyError(
+        error instanceof Error ? error : new Error('Unknown error'),
+        'delete memory'
       );
+        
+      toast({
+        variant: "destructive",
+        title: "Failed to delete memory",
+        description: errorContext.userMessage,
+        action: errorContext.canRetry ? (
+          <button
+            onClick={() => confirmDelete()}
+            className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+          >
+            Retry
+          </button>
+        ) : undefined,
+      });
     } finally {
       setDeletingMemories((prev) => {
         const newSet = new Set(prev);
@@ -607,6 +725,143 @@ export default function ThemedMemoryWall({
     }, 300); // Match the CSS animation duration
   }, []);
 
+  // Edit memory handlers
+  const handleEditMemory = useCallback((memory: Memory) => {
+    setEditingMemory(memory);
+    setIsEditModalOpen(true);
+  }, []);
+
+  const handleSaveMemory = useCallback(async (updateData: MediaUpdateInput) => {
+    if (!editingMemory) return;
+
+    const originalMemory = editingMemory;
+    const originalRecord = originalRecords.find(r => r.uuid === editingMemory.id);
+    
+    // Add to updating set
+    setUpdatingMemories(prev => new Set([...prev, editingMemory.id]));
+    
+    try {
+      // OPTIMISTIC UPDATE: Update UI immediately
+      const optimisticUpdatedRecord = {
+        ...originalRecord,
+        ...updateData,
+        updatedAt: new Date().toISOString(),
+      } as MediaRecordWithSocial;
+
+      const optimisticUpdatedMemory = convertMediaRecordToMemory(optimisticUpdatedRecord);
+
+      // Update local state optimistically
+      setMemories(prev => 
+        prev.map(memory => 
+          memory.id === editingMemory.id ? optimisticUpdatedMemory : memory
+        )
+      );
+
+      setOriginalRecords(prev => 
+        prev.map(record => 
+          record.uuid === editingMemory.id ? optimisticUpdatedRecord : record
+        )
+      );
+
+      // Make API call with retry mechanism
+      const result = await retryMediaOperation(async () => {
+        const response = await fetch(`/api/media/${memorialId}/${editingMemory.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(updateData),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          const error = new Error(errorData.message || `HTTP ${response.status}: Failed to update memory`);
+          (error as any).status = response.status;
+          throw error;
+        }
+
+        return response.json();
+      }, 'update');
+
+      const serverUpdatedMedia = result.media;
+
+      // Update with server response (in case server made additional changes)
+      const finalUpdatedRecord = {
+        ...originalRecord,
+        ...serverUpdatedMedia,
+      } as MediaRecordWithSocial;
+
+      const finalUpdatedMemory = convertMediaRecordToMemory(finalUpdatedRecord);
+
+      // Update with final server data
+      setMemories(prev => 
+        prev.map(memory => 
+          memory.id === editingMemory.id ? finalUpdatedMemory : memory
+        )
+      );
+
+      setOriginalRecords(prev => 
+        prev.map(record => 
+          record.uuid === editingMemory.id ? finalUpdatedRecord : record
+        )
+      );
+
+      // Show success toast
+      toast({
+        title: "Memory updated successfully",
+        description: "Your changes have been saved.",
+      });
+
+    } catch (error) {
+      // ROLLBACK: Restore original state on failure
+      setMemories(prev => 
+        prev.map(memory => 
+          memory.id === editingMemory.id ? originalMemory : memory
+        )
+      );
+
+      setOriginalRecords(prev => 
+        prev.map(record => 
+          record.uuid === editingMemory.id ? originalRecord || record : record
+        )
+      );
+
+      // Enhanced error handling with classification
+      const errorContext = classifyError(
+        error instanceof Error ? error : new Error('Unknown error'),
+        'update memory'
+      );
+      
+      toast({
+        variant: "destructive",
+        title: "Failed to update memory",
+        description: errorContext.userMessage,
+        action: errorContext.canRetry ? (
+          <button
+            onClick={() => handleSaveMemory(updateData)}
+            className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+          >
+            Retry
+          </button>
+        ) : undefined,
+      });
+
+      throw error; // Re-throw so modal can handle loading state
+    } finally {
+      // Remove from updating set
+      setUpdatingMemories(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(editingMemory.id);
+        return newSet;
+      });
+    }
+  }, [editingMemory, originalRecords, memorialId, toast]);
+
+  const handleCloseEditModal = useCallback(() => {
+    setIsEditModalOpen(false);
+    setEditingMemory(null);
+  }, []);
+
   const renderMemoryCard = (memory: Memory, index: number) => {
     const isLastItem = index === filteredMemories.length - 1;
 
@@ -689,26 +944,7 @@ export default function ThemedMemoryWall({
               </div>
             </div>
           ) : (
-            <div className='flex items-center justify-center h-full bg-gradient-to-br from-blue-50 to-blue-100'>
-              <div className='text-center p-4'>
-                <div className='bg-blue-500 rounded-full p-4 mx-auto mb-3 shadow-lg'>
-                  <svg
-                    className='h-6 w-6 text-white'
-                    fill='none'
-                    stroke='currentColor'
-                    viewBox='0 0 24 24'
-                  >
-                    <path
-                      strokeLinecap='round'
-                      strokeLinejoin='round'
-                      strokeWidth={2}
-                      d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
-                    />
-                  </svg>
-                </div>
-                <p className='text-blue-600 font-semibold text-sm'>Story</p>
-              </div>
-            </div>
+            <TextMemoryPreview memory={memory} />
           )}
 
           {memory.processingStatus === 'processing' && (
@@ -739,61 +975,57 @@ export default function ThemedMemoryWall({
             </div>
           )}
 
-          {/* Type Badge */}
-          <div className='absolute top-2 left-2'>
-            <div className='bg-white bg-opacity-95 backdrop-blur-sm rounded-full p-1.5 shadow-sm'>
-              {getMemoryTypeIcon(memory.type)}
-            </div>
-          </div>
-
-          {/* Delete Button (Owner Only) */}
-          {isOwner && (
-            <div className='absolute top-2 right-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity'>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openDeleteDialog(memory);
-                }}
-                disabled={deletingMemories.has(memory.id)}
-                className='bg-red-500 hover:bg-red-600 text-white rounded-full p-1.5 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed'
-                title='Delete memory'
-              >
-                {deletingMemories.has(memory.id) ? (
-                  <svg
-                    className='w-4 h-4 animate-spin'
-                    fill='none'
-                    viewBox='0 0 24 24'
-                  >
-                    <circle
-                      className='opacity-25'
-                      cx='12'
-                      cy='12'
-                      r='10'
-                      stroke='currentColor'
-                      strokeWidth='4'
-                    ></circle>
-                    <path
-                      className='opacity-75'
-                      fill='currentColor'
-                      d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'
-                    ></path>
-                  </svg>
-                ) : (
-                  <svg
-                    className='w-4 h-4'
-                    fill='none'
+          {/* Updating Overlay */}
+          {updatingMemories.has(memory.id) && (
+            <div className='absolute inset-0 flex items-center justify-center bg-gradient-to-r from-orange-500/80 to-amber-500/80 backdrop-blur-sm'>
+              <div className='text-center text-white'>
+                <svg
+                  className='animate-spin h-6 w-6 mx-auto mb-2'
+                  xmlns='http://www.w3.org/2000/svg'
+                  fill='none'
+                  viewBox='0 0 24 24'
+                >
+                  <circle
+                    className='opacity-25'
+                    cx='12'
+                    cy='12'
+                    r='10'
                     stroke='currentColor'
-                    viewBox='0 0 24 24'
-                  >
-                    <path
-                      strokeLinecap='round'
-                      strokeLinejoin='round'
-                      strokeWidth={2}
-                      d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'
-                    />
-                  </svg>
+                    strokeWidth='4'
+                  ></circle>
+                  <path
+                    className='opacity-75'
+                    fill='currentColor'
+                    d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'
+                  ></path>
+                </svg>
+                <p className='text-sm font-medium'>Saving...</p>
+              </div>
+            </div>
+          )}
+
+
+          {/* Action Menu (Edit/Delete) */}
+          {currentUserId && !updatingMemories.has(memory.id) && (
+            <div className='absolute top-2 right-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity'>
+              <div className='flex items-center gap-2'>
+                {/* Ownership indicator */}
+                {originalRecords.find(r => r.uuid === memory.id)?.uploadedByUserId === currentUserId && (
+                  <div className='bg-blue-500 text-white text-xs px-2 py-1 rounded-full shadow-lg'>
+                    Your memory
+                  </div>
                 )}
-              </button>
+                
+                {/* Action menu */}
+                <MediaActionMenu
+                  media={originalRecords.find(r => r.uuid === memory.id) || {} as MediaRecord}
+                  memorial={memorial}
+                  currentUserId={currentUserId}
+                  onEdit={() => handleEditMemory(memory)}
+                  onDelete={() => openDeleteDialog(memory)}
+                  className='bg-black/20 hover:bg-black/40'
+                />
+              </div>
             </div>
           )}
         </div>
@@ -1154,6 +1386,8 @@ export default function ThemedMemoryWall({
                         Your browser does not support the audio element.
                       </audio>
                     </div>
+                  ) : selectedMemory.type === 'text' ? (
+                    <TextMemoryModal memory={selectedMemory} />
                   ) : null}
                 </div>
 
@@ -1326,6 +1560,17 @@ export default function ThemedMemoryWall({
             </div>,
             document.body
           )}
+
+        {/* Edit Modal */}
+        {editingMemory && (
+          <MediaEditModal
+            media={originalRecords.find(r => r.uuid === editingMemory.id) || {} as MediaRecord}
+            memorialId={memorialId}
+            isOpen={isEditModalOpen}
+            onClose={handleCloseEditModal}
+            onSave={handleSaveMemory}
+          />
+        )}
 
         {/* Delete Confirmation Dialog */}
         <DeleteConfirmationDialog

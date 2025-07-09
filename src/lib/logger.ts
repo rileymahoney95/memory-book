@@ -147,6 +147,15 @@ export const logSecurityEvent = (
     },
     `Security event: ${event}`
   );
+  
+  // Feed into anomaly detection system
+  // Import is done dynamically to avoid circular dependency
+  import('./security/anomaly-detection').then(({ trackSecurityEvent }) => {
+    const identifier = details.userId || details.ip || details.identifier || 'unknown';
+    trackSecurityEvent(event, identifier, details);
+  }).catch(err => {
+    logger.error({ err }, 'Failed to track security event for anomaly detection');
+  });
 };
 
 export default logger;
