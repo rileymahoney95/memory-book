@@ -14,8 +14,9 @@ MemoryBook is a Next.js 15-based digital memorial platform that allows families 
 npm run dev          # Start development server
 npm run build        # Build for production
 npm run start        # Start production server
-npm run lint         # Run ESLint
 ```
+
+There is not yet a lint command. Test code by running a build.
 
 ### Testing
 
@@ -199,6 +200,7 @@ NODE_ENV=                 # Environment (development/production)
 ### Database Architecture Notes
 
 The project uses DynamoDB multi-table design with separate tables for each entity type. When adding new entity types:
+
 - Create dedicated tables with optimized partition/sort key patterns
 - Use Global Secondary Indexes for alternative access patterns
 - Follow composite key patterns for efficient queries

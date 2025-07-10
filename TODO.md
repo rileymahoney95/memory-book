@@ -1,5 +1,8 @@
 # TODO
 
+MEDIA_OWNERSHIP_PLAN.md - Phase 5
+Phases 1-4 of MEDIA_OWNERSHIP_PLAN.md have been implemented. Think on a plan to implement ### Phase 5: Security & Validation
+
 ## Memorial Overview
 - address link
 
@@ -43,7 +46,7 @@
 - Stripe prices
 
 ## Minor stuff
-- relationship
+- relationship to loved one
 - photo cropping (keeper style)
 
 --- Pricing Options ---
@@ -56,6 +59,7 @@
 
 --- Phase 2 ---
 
+## Not sure what to say? Answer a question (for text memories)
 
 ## flesh out public vs private
   - secure invite link??

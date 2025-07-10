@@ -6,7 +6,7 @@ import {
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { BaseDynamoClient } from './dynamo-client';
-import { MediaRecord } from './types/media.record';
+import { MediaRecord, EditHistoryEntry } from './types/media.record';
 import {
   MediaRecordWithSocial,
   GetMediaWithSocialParams,
@@ -14,6 +14,27 @@ import {
 } from './types/media-with-social';
 import { DynamoCommentsClient } from './comments-client';
 import { DynamoLikesClient } from './likes-client';
+import { 
+  migrateMediaRecord, 
+  needsMigration, 
+  sanitizeLegacyRecord,
+  validateMigratedRecord,
+  CURRENT_MEDIA_SCHEMA_VERSION,
+  createLegacyEditHistoryEntry
+} from './media-migration-utils';
+
+// Interface for media update operations (updated to match validation schema)
+export interface MediaUpdateInput {
+  caption?: string;
+  textContent?: string;
+  contributorFirstName?: string;
+  contributorLastName?: string;
+  contributorRelationship?: string;
+  contributorEmail?: string;
+  contributorPhone?: string;
+}
+
+// EditHistoryEntry is now imported from types/media.record.ts
 
 export class DynamoMediaClient extends BaseDynamoClient {
   private tableName: string;
@@ -172,7 +193,81 @@ export class DynamoMediaClient extends BaseDynamoClient {
       })
     );
 
-    return (response.Item as MediaRecord) || null;
+    if (!response.Item) {
+      return null;
+    }
+
+    // Handle backward compatibility and migration
+    let mediaRecord = response.Item as Partial<MediaRecord>;
+    
+    // Check if record needs migration
+    if (needsMigration(mediaRecord)) {
+      console.log('Migrating media record', { memorialId, uuid, currentSchema: mediaRecord.schemaVersion });
+      
+      // Sanitize and migrate the record
+      const sanitized = sanitizeLegacyRecord(mediaRecord);
+      mediaRecord = migrateMediaRecord(sanitized);
+      
+      // Validate the migrated record
+      const validation = validateMigratedRecord(mediaRecord as MediaRecord);
+      if (!validation.isValid) {
+        console.error('Migration validation failed:', validation.errors, { memorialId, uuid });
+        return null;
+      }
+      
+      // Optionally: Update the record in DynamoDB with migrated version
+      // This could be done asynchronously to avoid blocking the read operation
+      this.updateSchemaVersionAsync(memorialId, uuid, mediaRecord as MediaRecord);
+    }
+
+    return mediaRecord as MediaRecord;
+  }
+
+  /**
+   * Asynchronously update the schema version in DynamoDB
+   * This is called after successful migration to persist the updated schema
+   */
+  private async updateSchemaVersionAsync(
+    memorialId: string, 
+    uuid: string, 
+    migratedRecord: MediaRecord
+  ): Promise<void> {
+    try {
+      // Update only the schema version and migration-related fields
+      await this.client.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { memorialId, mediaId: uuid },
+          UpdateExpression: `
+            SET schemaVersion = :schemaVersion,
+                editHistory = if_not_exists(editHistory, :emptyHistory),
+                editCount = if_not_exists(editCount, :zero),
+                contentVersions = if_not_exists(contentVersions, :emptyVersions),
+                visibility = if_not_exists(visibility, :defaultVisibility),
+                accessLevel = if_not_exists(accessLevel, :defaultAccess),
+                moderationStatus = if_not_exists(moderationStatus, :defaultModeration),
+                viewCount = if_not_exists(viewCount, :zero),
+                downloadCount = if_not_exists(downloadCount, :zero),
+                isSystemGenerated = if_not_exists(isSystemGenerated, :defaultSystemGenerated)
+          `,
+          ExpressionAttributeValues: {
+            ':schemaVersion': CURRENT_MEDIA_SCHEMA_VERSION,
+            ':emptyHistory': [],
+            ':zero': 0,
+            ':emptyVersions': [],
+            ':defaultVisibility': migratedRecord.visibility || 'private',
+            ':defaultAccess': migratedRecord.accessLevel || 50,
+            ':defaultModeration': 'approved',
+            ':defaultSystemGenerated': false,
+          }
+        })
+      );
+      
+      console.log('Successfully updated schema version for media record', { memorialId, uuid });
+    } catch (error) {
+      console.error('Failed to update schema version:', error, { memorialId, uuid });
+      // Don't throw - this is a background operation
+    }
   }
 
   async getMediaByUuid(
@@ -463,5 +558,184 @@ export class DynamoMediaClient extends BaseDynamoClient {
       console.error('DynamoDB Error getting media with social counts:', error);
       throw error;
     }
+  }
+
+  /**
+   * Update media record with the provided data
+   * Supports partial updates and maintains audit trail with edit history
+   */
+  async updateMedia(
+    memorialId: string,
+    uuid: string,
+    updateData: MediaUpdateInput,
+    updatedBy: string,
+    userAgent?: string,
+    ipAddress?: string
+  ): Promise<MediaRecord> {
+    try {
+      // First get the current record to maintain edit history
+      const currentRecord = await this.getMedia(memorialId, uuid);
+      if (!currentRecord) {
+        throw new Error('Media record not found');
+      }
+
+      // Build edit history entries for changed fields
+      const editHistoryEntries: EditHistoryEntry[] = [];
+      const now = new Date().toISOString();
+
+      // Track changes for edit history
+      Object.entries(updateData).forEach(([field, newValue]) => {
+        if (newValue !== undefined) {
+          const oldValue = (currentRecord as any)[field];
+          if (oldValue !== newValue) {
+            editHistoryEntries.push({
+              editedAt: now,
+              editedBy: updatedBy,
+              field,
+              oldValue: oldValue?.toString(),
+              newValue: newValue?.toString(),
+              userAgent,
+              ipAddress,
+            });
+          }
+        }
+      });
+
+      // Build dynamic update expression
+      const updateExpressions: string[] = [];
+      const expressionAttributeNames: Record<string, string> = {};
+      const expressionAttributeValues: Record<string, any> = {};
+
+      // Update provided fields
+      if (updateData.caption !== undefined) {
+        updateExpressions.push('#caption = :caption');
+        expressionAttributeNames['#caption'] = 'caption';
+        expressionAttributeValues[':caption'] = updateData.caption;
+      }
+
+      if (updateData.textContent !== undefined) {
+        updateExpressions.push('#textContent = :textContent');
+        expressionAttributeNames['#textContent'] = 'textContent';
+        expressionAttributeValues[':textContent'] = updateData.textContent;
+      }
+
+      if (updateData.contributorFirstName !== undefined) {
+        updateExpressions.push('#contributorFirstName = :contributorFirstName');
+        expressionAttributeNames['#contributorFirstName'] = 'contributorFirstName';
+        expressionAttributeValues[':contributorFirstName'] = updateData.contributorFirstName;
+      }
+
+      if (updateData.contributorLastName !== undefined) {
+        updateExpressions.push('#contributorLastName = :contributorLastName');
+        expressionAttributeNames['#contributorLastName'] = 'contributorLastName';
+        expressionAttributeValues[':contributorLastName'] = updateData.contributorLastName;
+      }
+
+      if (updateData.contributorRelationship !== undefined) {
+        updateExpressions.push('#contributorRelationship = :contributorRelationship');
+        expressionAttributeNames['#contributorRelationship'] = 'contributorRelationship';
+        expressionAttributeValues[':contributorRelationship'] = updateData.contributorRelationship;
+      }
+
+      if (updateData.contributorEmail !== undefined) {
+        updateExpressions.push('#contributorEmail = :contributorEmail');
+        expressionAttributeNames['#contributorEmail'] = 'contributorEmail';
+        expressionAttributeValues[':contributorEmail'] = updateData.contributorEmail;
+      }
+
+      if (updateData.contributorPhone !== undefined) {
+        updateExpressions.push('#contributorPhone = :contributorPhone');
+        expressionAttributeNames['#contributorPhone'] = 'contributorPhone';
+        expressionAttributeValues[':contributorPhone'] = updateData.contributorPhone;
+      }
+
+      // Add audit fields
+      updateExpressions.push('#updatedAt = :updatedAt');
+      updateExpressions.push('#version = #version + :incr');
+      updateExpressions.push('#lastEditedAt = :lastEditedAt');
+      updateExpressions.push('#lastEditedBy = :lastEditedBy');
+
+      // Update edit history and count
+      if (editHistoryEntries.length > 0) {
+        updateExpressions.push('#editHistory = list_append(if_not_exists(#editHistory, :emptyList), :newEntries)');
+        updateExpressions.push('#editCount = if_not_exists(#editCount, :zero) + :editIncr');
+        updateExpressions.push('#firstEditedAt = if_not_exists(#firstEditedAt, :firstEditTime)');
+        
+        expressionAttributeNames['#editHistory'] = 'editHistory';
+        expressionAttributeNames['#editCount'] = 'editCount';
+        expressionAttributeNames['#firstEditedAt'] = 'firstEditedAt';
+        expressionAttributeValues[':emptyList'] = [];
+        expressionAttributeValues[':newEntries'] = editHistoryEntries;
+        expressionAttributeValues[':zero'] = 0;
+        expressionAttributeValues[':editIncr'] = editHistoryEntries.length;
+        expressionAttributeValues[':firstEditTime'] = now;
+      }
+
+      expressionAttributeNames['#updatedAt'] = 'updatedAt';
+      expressionAttributeNames['#version'] = 'version';
+      expressionAttributeNames['#lastEditedAt'] = 'lastEditedAt';
+      expressionAttributeNames['#lastEditedBy'] = 'lastEditedBy';
+
+      expressionAttributeValues[':updatedAt'] = now;
+      expressionAttributeValues[':incr'] = 1;
+      expressionAttributeValues[':lastEditedAt'] = now;
+      expressionAttributeValues[':lastEditedBy'] = updatedBy;
+
+      // Execute the update
+      const result = await this.client.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { memorialId, mediaId: uuid },
+          UpdateExpression: `SET ${updateExpressions.join(', ')}`,
+          ExpressionAttributeNames: expressionAttributeNames,
+          ExpressionAttributeValues: expressionAttributeValues,
+          ReturnValues: 'ALL_NEW',
+          // Ensure the record exists and hasn't been deleted
+          ConditionExpression: 'attribute_exists(memorialId) AND attribute_not_exists(deletedAt)',
+        })
+      );
+
+      const updatedRecord = result.Attributes as MediaRecord;
+      
+      // Log the update for audit purposes
+      console.log('Media record updated successfully', {
+        memorialId,
+        uuid,
+        updatedBy,
+        fieldsChanged: editHistoryEntries.map(e => e.field),
+        editCount: updatedRecord.editCount,
+      });
+
+      return updatedRecord;
+    } catch (error) {
+      console.error('Error updating media record:', error);
+      
+      // Handle conditional check failures
+      if (error instanceof Error && error.name === 'ConditionalCheckFailedException') {
+        throw new Error('Media record not found or has been deleted');
+      }
+      
+      throw error;
+    }
+  }
+
+  /**
+   * Update media processing status with optional metadata
+   * This is a specialized update method for media processing
+   */
+  async updateMediaProcessingStatus(
+    memorialId: string,
+    uuid: string,
+    status: MediaRecord['processingStatus'],
+    metadata?: {
+      width?: number;
+      height?: number;
+      duration?: number;
+      thumbnailKey?: string;
+      processedKey?: string;
+    }
+  ): Promise<void> {
+    // Use the existing updateProcessingStatus method
+    await this.updateProcessingStatus(memorialId, uuid, status, metadata);
   }
 }
