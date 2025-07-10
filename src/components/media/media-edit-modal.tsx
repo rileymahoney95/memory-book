@@ -10,6 +10,7 @@ import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { MediaUpdateInput } from '@/lib/validation/media-schemas';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { validateTextContentLength } from '@/hooks/use-text-content-db';
 
 interface MediaEditModalProps {
   media: MediaRecord;
@@ -37,8 +38,22 @@ export function MediaEditModal({
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
+  // Validation for text content
+  const textValidation = validateTextContentLength(formData.textContent);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate text content before submission
+    if (media.mediaType === 'text' && !textValidation.isValid) {
+      toast({
+        variant: "destructive",
+        title: "Text too long",
+        description: `Text content must be 50,000 characters or less. Current: ${textValidation.characterCount} characters.`,
+      });
+      return;
+    }
+    
     setIsLoading(true);
 
     try {
@@ -132,13 +147,25 @@ export function MediaEditModal({
                 value={formData.textContent}
                 onChange={(e) => setFormData(prev => ({ ...prev, textContent: e.target.value }))}
                 placeholder="Share your memory story..."
-                className="resize-none"
+                className={`resize-none ${!textValidation.isValid ? 'border-red-500 focus:border-red-500' : ''}`}
                 rows={8}
                 maxLength={50000}
               />
-              <p className="text-xs text-gray-500 mt-1">
-                {formData.textContent.length}/50,000 characters
-              </p>
+              <div className="flex justify-between items-center text-xs mt-1">
+                <span className="text-gray-500">
+                  {textValidation.wordCount} words • {textValidation.characterCount}/50,000 characters
+                </span>
+                {textValidation.isNearLimit && (
+                  <span className="text-amber-600 font-medium">
+                    {textValidation.remainingCharacters} characters remaining
+                  </span>
+                )}
+                {!textValidation.isValid && (
+                  <span className="text-red-600 font-medium">
+                    Too long ({Math.abs(textValidation.remainingCharacters)} characters over limit)
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
@@ -201,7 +228,7 @@ export function MediaEditModal({
             </Button>
             <Button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || (media.mediaType === 'text' && !textValidation.isValid)}
               className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
             >
               {isLoading ? (

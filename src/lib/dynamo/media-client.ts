@@ -738,4 +738,247 @@ export class DynamoMediaClient extends BaseDynamoClient {
     // Use the existing updateProcessingStatus method
     await this.updateProcessingStatus(memorialId, uuid, status, metadata);
   }
+
+  /**
+   * Get text content from DynamoDB for text-type media
+   * This is the primary method for reading text content in the new architecture
+   */
+  async getTextContentFromDB(
+    memorialId: string,
+    uuid: string
+  ): Promise<{
+    textContent: string | null;
+    lastEditedAt?: string;
+    lastEditedBy?: string;
+    wordCount: number;
+    characterCount: number;
+    editCount?: number;
+  }> {
+    try {
+      const mediaRecord = await this.getMedia(memorialId, uuid);
+      
+      if (!mediaRecord) {
+        return {
+          textContent: null,
+          wordCount: 0,
+          characterCount: 0,
+        };
+      }
+
+      // Validate this is a text media type
+      if (mediaRecord.mediaType !== 'text') {
+        throw new Error('Media record is not of type text');
+      }
+
+      const textContent = mediaRecord.textContent || null;
+      const wordCount = textContent ? textContent.split(/\s+/).filter(word => word.length > 0).length : 0;
+      const characterCount = textContent ? textContent.length : 0;
+
+      return {
+        textContent,
+        lastEditedAt: mediaRecord.lastEditedAt,
+        lastEditedBy: mediaRecord.lastEditedBy,
+        wordCount,
+        characterCount,
+        editCount: mediaRecord.editCount,
+      };
+    } catch (error) {
+      console.error('Error getting text content from DynamoDB:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Update text content in DynamoDB with validation
+   * This replaces the S3-based text storage approach
+   */
+  async updateTextContent(
+    memorialId: string,
+    uuid: string,
+    newContent: string,
+    updatedBy: string,
+    changeReason?: string
+  ): Promise<MediaRecord> {
+    try {
+      // Validate content length (50K character limit)
+      if (newContent.length > 50000) {
+        throw new Error('Text content must be 50,000 characters or less');
+      }
+
+      // Use the existing updateMedia method with textContent
+      const updateData: MediaUpdateInput = {
+        textContent: newContent,
+      };
+
+      const updatedRecord = await this.updateMedia(
+        memorialId,
+        uuid,
+        updateData,
+        updatedBy
+      );
+
+      console.log('Text content updated successfully', {
+        memorialId,
+        uuid,
+        updatedBy,
+        characterCount: newContent.length,
+        wordCount: newContent.split(/\s+/).filter(word => word.length > 0).length,
+        editCount: updatedRecord.editCount,
+      });
+
+      return updatedRecord;
+    } catch (error) {
+      console.error('Error updating text content:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a text memory record with content stored directly in DynamoDB
+   * This method stores text content in the textContent field instead of S3
+   */
+  async createTextMemory(data: {
+    memorialId: string;
+    userId: string;
+    textContent: string;
+    caption?: string;
+    contributorFirstName?: string;
+    contributorLastName?: string;
+    contributorRelationship?: string;
+  }): Promise<MediaRecord> {
+    console.log('createTextMemory called with data:', {
+      memorialId: data.memorialId,
+      userId: data.userId,
+      textContentLength: data.textContent?.length || 0,
+      textContentPreview: data.textContent?.substring(0, 100) + '...',
+      caption: data.caption,
+      contributorFirstName: data.contributorFirstName,
+      contributorLastName: data.contributorLastName,
+      contributorRelationship: data.contributorRelationship,
+      tableName: this.tableName,
+    });
+
+    // Validate content length
+    if (data.textContent.length > 50000) {
+      throw new Error('Text content must be 50,000 characters or less');
+    }
+
+    const uuid = crypto.randomUUID();
+    const now = new Date().toISOString();
+
+    // For text memories, we don't need S3 storage
+    const record: MediaRecord = {
+      memorialId: data.memorialId,
+      mediaId: uuid,
+      uuid,
+      status: 'public',
+      s3Key: '', // Empty for text memories stored in DynamoDB
+      contentType: 'text/plain',
+      mediaType: 'text',
+      fileSize: data.textContent.length, // Character count as file size
+      originalFileName: 'text-memory.txt',
+      processingStatus: 'completed', // Text doesn't need processing
+      uploadedByUserId: data.userId,
+      textContent: data.textContent, // Store content directly in DynamoDB
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+      schemaVersion: CURRENT_MEDIA_SCHEMA_VERSION,
+      editHistory: [],
+      editCount: 0,
+      contentVersions: [],
+      visibility: 'private',
+      accessLevel: 50,
+      moderationStatus: 'approved',
+      viewCount: 0,
+      downloadCount: 0,
+      isSystemGenerated: false,
+      ...(data.caption && { caption: data.caption }),
+      ...(data.contributorFirstName && {
+        contributorFirstName: data.contributorFirstName,
+      }),
+      ...(data.contributorLastName && {
+        contributorLastName: data.contributorLastName,
+      }),
+      ...(data.contributorRelationship && {
+        contributorRelationship: data.contributorRelationship,
+      }),
+    };
+
+    console.log('About to save record to DynamoDB:', {
+      uuid,
+      memorialId: record.memorialId,
+      mediaType: record.mediaType,
+      textContentLength: record.textContent?.length || 0,
+      textContentExists: !!record.textContent,
+      textContentType: typeof record.textContent,
+      tableName: this.tableName,
+      recordKeys: Object.keys(record),
+    });
+
+    try {
+      const putCommand = new PutCommand({
+        TableName: this.tableName,
+        Item: record,
+      });
+
+      console.log('PutCommand created, about to send to DynamoDB:', {
+        tableName: this.tableName,
+        itemKeys: Object.keys(record),
+        textContentInItem: 'textContent' in record,
+        textContentValue: record.textContent ? `${record.textContent.substring(0, 50)}...` : 'null/undefined',
+      });
+
+      const result = await this.client.send(putCommand);
+
+      console.log('DynamoDB PutCommand successful:', {
+        result,
+        uuid,
+        memorialId: data.memorialId,
+        tableName: this.tableName,
+      });
+
+      // Verify the record was actually saved by reading it back
+      const verifyCommand = new GetCommand({
+        TableName: this.tableName,
+        Key: { memorialId: data.memorialId, mediaId: uuid },
+      });
+
+      const verifyResult = await this.client.send(verifyCommand);
+      console.log('Verification read from DynamoDB:', {
+        found: !!verifyResult.Item,
+        hasTextContent: !!(verifyResult.Item?.textContent),
+        textContentLength: verifyResult.Item?.textContent?.length || 0,
+        textContentPreview: verifyResult.Item?.textContent ? 
+          verifyResult.Item.textContent.substring(0, 100) + '...' : 
+          'null/undefined',
+        allFields: Object.keys(verifyResult.Item || {}),
+      });
+
+      console.log('Text memory created successfully', {
+        memorialId: data.memorialId,
+        uuid,
+        userId: data.userId,
+        characterCount: data.textContent.length,
+        wordCount: data.textContent.split(/\s+/).filter(word => word.length > 0).length,
+        savedTextContentLength: verifyResult.Item?.textContent?.length || 0,
+      });
+
+      return record;
+    } catch (error) {
+      console.error('DynamoDB Error creating text memory:', error);
+      console.error('Error details:', {
+        errorName: error instanceof Error ? error.name : 'Unknown',
+        errorMessage: error instanceof Error ? error.message : String(error),
+        errorCode: (error as any)?.code || 'Unknown',
+        tableName: this.tableName,
+        recordData: {
+          memorialId: data.memorialId,
+          uuid,
+          textContentLength: data.textContent?.length,
+        },
+      });
+      throw error;
+    }
+  }
 }

@@ -38,6 +38,29 @@ const sanitizePhoneSecure = (input: string) => {
   return sanitizePhone(input);
 };
 
+// Text content validation helper function
+export function validateTextContentLength(content: string) {
+  const characterCount = content.length;
+  const wordCount = content.split(/\s+/).filter(word => word.length > 0).length;
+  
+  return {
+    isValid: characterCount <= 50000,
+    characterCount,
+    wordCount,
+    remainingCharacters: 50000 - characterCount,
+    isNearLimit: characterCount > 45000, // Warn when approaching limit
+    isEmpty: characterCount === 0,
+  };
+}
+
+// Text content preprocessing for storage
+export function preprocessTextContent(content: string): string {
+  if (!content) return '';
+  
+  // Trim whitespace and normalize line endings
+  return content.trim().replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+}
+
 // Caption schema for all media types
 const captionSchema = z
   .string()

@@ -1,40 +1,29 @@
 # TODO
 
-MEDIA_OWNERSHIP_PLAN.md - Phase 5
-Phases 1-4 of MEDIA_OWNERSHIP_PLAN.md have been implemented. Think on a plan to implement ### Phase 5: Security & Validation
-
-## Memorial Overview
-- address link
-
 ## Memeory Wall
-- likes/comments
+- video thumbnail
 - change how previewing works
-- text memories
-
-
-## Build out memorial dashboard
-
-- update photos
 
 ## Memorial creation
   - stock photos for cover photo
-
-
-## Analytics
-- track where users are churning out
-- posthog
 
 ## Emailing
 - email signup
 - feedback form that sends to feedback@memorybook.com
 - support@memorybook.com
 
+## Styling
+- memory cards
+- homepage makeover
+
+
+## Analytics
+- track where users are churning out
+- posthog
+
 ## UI
 - fonts
 - photo for landing page
-
-## Security & Performance
-- Rate limiting
 
 ## Bugs
 - make search case insensitive
