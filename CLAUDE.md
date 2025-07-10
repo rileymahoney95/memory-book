@@ -58,21 +58,41 @@ The project uses standard Next.js testing patterns. Check existing test files to
 
 #### Media Upload System
 
-- **S3 Integration**: Fully implemented presigned URL system
+- **File Uploads**: Fully implemented presigned URL system for binary files (images, videos, audio)
 - **Upload Pattern**: Client → API endpoint → Presigned URL → Direct S3 upload
-- **API Endpoint**: `/api/media/upload` handles presigned URL generation
+- **API Endpoint**: `/api/media/upload` handles presigned URL generation for files
+- **Text Memories**: DynamoDB-primary storage for text content (no S3 upload required)
+- **Text Upload API**: `/api/media/text-upload` handles direct DynamoDB storage
 - **File Validation**: ALLOWED_MIME_TYPES enforced by mediaType
 - **CORS**: Configured for direct S3 uploads
+
+#### Text Memory Architecture (DynamoDB-Primary)
+
+- **Storage**: Text content stored directly in DynamoDB `textContent` field
+- **Character Limit**: 50,000 characters maximum per text memory
+- **API Endpoints**:
+  - `POST /api/media/text-upload` - Create new text memories
+  - `GET /api/media/[memorialId]/[uuid]/content` - Retrieve text content
+  - `PUT /api/media/[memorialId]/[uuid]` - Update text content
+- **Frontend Components**:
+  - `TextMemoryUpload` - Component for creating text memories
+  - `useTextContentFromDB` - Hook for reading text content from DynamoDB
+  - `TextMemoryPreview` - Display component with word/character counts
+- **Validation**: Real-time character counting and length validation
+- **Benefits**: Immediate edit consistency, faster loading, simplified architecture
 
 ### Key API Routes
 
 ```
-/api/auth/[...nextauth]/    # NextAuth configuration
-/api/memorial/             # Memorial CRUD operations
-/api/media/                # Media operations (upload, metadata)
-/api/comments/             # Comments CRUD operations
-/api/likes/                # Likes toggle and count operations
-/api/payment/              # Stripe integration (future)
+/api/auth/[...nextauth]/              # NextAuth configuration
+/api/memorial/                       # Memorial CRUD operations
+/api/media/upload                    # File upload (presigned URLs)
+/api/media/text-upload               # Text memory creation (DynamoDB)
+/api/media/[memorialId]/[uuid]/content # Text content retrieval (DynamoDB)
+/api/media/[memorialId]/[uuid]       # Media update operations
+/api/comments/                       # Comments CRUD operations
+/api/likes/                          # Likes toggle and count operations
+/api/payment/                        # Stripe integration (future)
 ```
 
 ### UI Component Guidelines
@@ -90,13 +110,42 @@ The project uses standard Next.js testing patterns. Check existing test files to
 #### Media Upload with Attribution
 
 ```typescript
-// Enhanced MediaUpload component with contributor attribution
+// Enhanced MediaUpload component with contributor attribution (for files)
 <MediaUpload
   memorialId={memorialId}
   showContributorFields={true}
   showCaptionField={true}
   onUploadComplete={handleUploadComplete}
 />
+
+// Text Memory Upload component (DynamoDB-primary)
+<TextMemoryUpload
+  memorialId={memorialId}
+  onUploadComplete={handleTextMemoryComplete}
+  buttonText="Add Story"
+  buttonVariant="outline"
+/>
+```
+
+#### Text Memory Content Display Pattern
+
+```typescript
+// Use DynamoDB-primary hook for text content
+const { content, loading, error, wordCount, characterCount, permissions } = useTextContentFromDB(
+  memorialId,
+  uuid,
+  { enabled: mediaType === 'text' }
+);
+
+// Display with enhanced metadata
+{content && (
+  <div>
+    <div className="whitespace-pre-wrap">{content}</div>
+    <div className="text-sm text-gray-500 mt-2">
+      {wordCount} words • {characterCount} characters
+    </div>
+  </div>
+)}
 ```
 
 #### Safe Contributor Display Pattern (CRITICAL)

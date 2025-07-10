@@ -112,6 +112,79 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
       }
     };
 
+    const handleTextUpload = async (file: File) => {
+      setIsUploading(true);
+      setProgress(0);
+      onUploadStart?.();
+
+      try {
+        // Read the text content from the file
+        const textContent = await file.text();
+
+        console.log('MediaUpload: Uploading text file via DynamoDB-primary API', {
+          filename: file.name,
+          contentLength: textContent.length,
+          memorialId,
+        });
+
+        // Use the new DynamoDB-primary text upload API
+        const response = await fetch('/api/media/text-upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            memorialId,
+            textContent: textContent.trim(),
+            caption: caption.trim() || undefined,
+            contributorFirstName: contributorFirstName.trim() || undefined,
+            contributorLastName: contributorLastName.trim() || undefined,
+          }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.message || `Failed to upload text file: ${response.status}`);
+        }
+
+        const result = await response.json();
+        
+        if (!result.success) {
+          throw new Error(result.message || 'Failed to upload text file');
+        }
+
+        console.log('MediaUpload: Text file uploaded successfully via DynamoDB', {
+          uuid: result.data?.uuid,
+          textContentLength: result.data?.textContent?.length || 0,
+        });
+
+        setProgress(100);
+
+        // Call the completion callback
+        if (onUploadComplete) {
+          onUploadComplete({
+            key: result.data.uuid, // Use UUID as key for consistency
+            uuid: result.data.uuid,
+            mediaType: 'text',
+            contentType: 'text/plain',
+          });
+        }
+
+        // Reset form
+        setSelectedFile(null);
+        setContributorFirstName('');
+        setContributorLastName('');
+        setCaption('');
+        
+      } catch (error) {
+        console.error('MediaUpload: Text upload error:', error);
+        onError?.(error instanceof Error ? error.message : 'Failed to upload text file');
+      } finally {
+        setIsUploading(false);
+        setProgress(0);
+      }
+    };
+
     const handleUpload = async (file?: File) => {
       const fileToUpload = file || selectedFile;
       if (!fileToUpload) return;
@@ -119,6 +192,12 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
       const mediaType = getMediaType(fileToUpload);
       if (!mediaType) {
         onError?.('Unsupported file type');
+        return;
+      }
+
+      // For text files, use DynamoDB-primary approach instead of S3
+      if (mediaType === 'text') {
+        await handleTextUpload(fileToUpload);
         return;
       }
 
