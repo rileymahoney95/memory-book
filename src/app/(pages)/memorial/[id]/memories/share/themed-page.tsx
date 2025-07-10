@@ -371,73 +371,39 @@ export default function ThemedSharePage({
   };
 
   const submitTextMemory = async (content: string) => {
-    // Create a text file and upload it like other media
-    const textFile = new File(
-      [content.trim()],
-      `text-memory-${Date.now()}.txt`,
-      {
-        type: 'text/plain',
-      }
-    );
-
-    // Get presigned URL for text upload
-    const response = await fetch('/api/media/upload', {
+    console.log('submitTextMemory called with content length:', content.length);
+    
+    // Use the new DynamoDB-primary text memory upload API
+    const response = await fetch('/api/media/text-upload', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         memorialId,
-        userId: session?.user?.id,
-        filename: textFile.name,
-        contentType: textFile.type,
-        mediaType: 'text',
-        fileSize: textFile.size,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to get upload URL for text memory');
-    }
-
-    const { url, fields, key } = await response.json();
-
-    // Create form data for S3 upload
-    const formData = new FormData();
-    Object.entries(fields).forEach(([fieldName, value]) => {
-      formData.append(fieldName, value as string);
-    });
-    formData.append('file', textFile);
-
-    // Upload to S3
-    const uploadResponse = await fetch(url, {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!uploadResponse.ok) {
-      throw new Error('Text memory upload failed');
-    }
-
-    // Create metadata record in DynamoDB
-    const metadataResponse = await fetch('/api/media/metadata', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        memorialId,
-        key,
-        mediaType: 'text',
-        contentType: textFile.type,
-        fileSize: textFile.size,
+        textContent: content.trim(),
         contributorFirstName: contributorFirstName.trim() || undefined,
         contributorLastName: contributorLastName.trim() || undefined,
       }),
     });
 
-    if (!metadataResponse.ok) {
-      throw new Error('Failed to create text memory metadata record');
+    console.log('Text memory API response:', response.status, response.statusText);
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Failed to create text memory: ${response.status}`);
+    }
+
+    const result = await response.json();
+    
+    console.log('Text memory created successfully:', {
+      uuid: result.data?.uuid,
+      textContentLength: result.data?.textContent?.length || 0,
+      hasTextContent: !!result.data?.textContent,
+    });
+
+    if (!result.success) {
+      throw new Error(result.message || 'Failed to create text memory');
     }
 
     setUploadStatus({

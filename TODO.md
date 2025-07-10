@@ -1,8 +1,5 @@
 # TODO
 
-MEDIA_OWNERSHIP_PLAN.md - Phase 5
-Phases 1-4 of MEDIA_OWNERSHIP_PLAN.md have been implemented. Think on a plan to implement ### Phase 5: Security & Validation
-
 ## Memorial Overview
 - address link
 
@@ -32,9 +29,6 @@ Phases 1-4 of MEDIA_OWNERSHIP_PLAN.md have been implemented. Think on a plan to 
 ## UI
 - fonts
 - photo for landing page
-
-## Security & Performance
-- Rate limiting
 
 ## Bugs
 - make search case insensitive

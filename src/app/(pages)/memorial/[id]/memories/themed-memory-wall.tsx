@@ -13,7 +13,7 @@ import { MemoryCardSocial } from '@/components/social/memory-card-social';
 import { LikeButton } from '@/components/social/like-button';
 import { SocialStats } from '@/components/social/social-stats';
 import { CommentsSection } from '@/components/social/comments-section';
-import { useTextContent, getTextPreview } from '@/hooks/use-text-content';
+import { useTextContentFromDB, getTextPreview as getTextPreviewDB, validateTextContentLength, invalidateTextContentCache } from '@/hooks/use-text-content-db';
 import { MediaActionMenu } from '@/components/media/media-action-menu';
 import { MediaEditModal } from '@/components/media/media-edit-modal';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
@@ -30,9 +30,10 @@ interface TextMemoryPreviewProps {
 }
 
 const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
-  const { content, loading, error } = useTextContent(
-    memory.s3Key,
-    memory.type === 'text'
+  const { content, loading, error } = useTextContentFromDB(
+    memory.memorialId,
+    memory.id,
+    { enabled: memory.type === 'text' }
   );
 
   if (loading) {
@@ -55,7 +56,7 @@ const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
     );
   }
 
-  const preview = getTextPreview(content);
+  const preview = getTextPreviewDB(content);
 
   return (
     <div className='flex items-center justify-center h-full p-4'>
@@ -75,9 +76,10 @@ const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
 };
 
 const TextMemoryModal: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
-  const { content, loading, error } = useTextContent(
-    memory.s3Key,
-    memory.type === 'text'
+  const { content, loading, error, wordCount, characterCount, lastEditedAt } = useTextContentFromDB(
+    memory.memorialId,
+    memory.id,
+    { enabled: memory.type === 'text' }
   );
 
   if (loading) {
@@ -103,6 +105,14 @@ const TextMemoryModal: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
           {content || 'No content available'}
         </div>
       </div>
+      {content && (
+        <div className='mt-4 text-sm text-gray-500 border-t pt-4'>
+          <span>{wordCount} words • {characterCount} characters</span>
+          {lastEditedAt && (
+            <span className='ml-4'>Last edited: {new Date(lastEditedAt).toLocaleDateString()}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -130,6 +140,7 @@ interface Memory {
   thumbnailKey?: string;
   processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
   originalFileName?: string;
+  memorialId: string;
 }
 
 interface ThemedMemoryWallProps {
@@ -143,7 +154,7 @@ interface ThemedMemoryWallProps {
 }
 
 // Convert function outside component to avoid recreating on every render
-const convertMediaRecordToMemory = (record: MediaRecordWithSocial): Memory => {
+const convertMediaRecordToMemory = (record: MediaRecordWithSocial, memorialId: string): Memory => {
   // Format contributor name properly, handling undefined values
   const getContributorName = () => {
     const firstName = record.contributorFirstName?.trim();
@@ -185,6 +196,7 @@ const convertMediaRecordToMemory = (record: MediaRecordWithSocial): Memory => {
     processingStatus: record.processingStatus,
     originalFileName: record.originalFileName,
     duration: record.duration,
+    memorialId: memorialId,
   };
 };
 
@@ -204,7 +216,7 @@ export default function ThemedMemoryWall({
   const [originalRecords, setOriginalRecords] =
     useState<MediaRecordWithSocial[]>(initialItems);
   const [memories, setMemories] = useState<Memory[]>(
-    initialItems.map(convertMediaRecordToMemory)
+    initialItems.map(record => convertMediaRecordToMemory(record, memorialId))
   );
   const [filteredMemories, setFilteredMemories] = useState<Memory[]>(memories);
   const [hasMore, setHasMore] = useState(initialHasMore);
@@ -297,7 +309,7 @@ export default function ThemedMemoryWall({
       const data = await response.json();
       // Handle the new API response structure with social data
       const newRecords: MediaRecordWithSocial[] = data.items;
-      const newMemories = newRecords.map(convertMediaRecordToMemory);
+      const newMemories = newRecords.map(record => convertMediaRecordToMemory(record, memorialId));
 
       // Use functional updates to avoid dependency on current state
       setOriginalRecords((prev) => {
@@ -767,7 +779,8 @@ export default function ThemedMemoryWall({
         } as MediaRecordWithSocial;
 
         const optimisticUpdatedMemory = convertMediaRecordToMemory(
-          optimisticUpdatedRecord
+          optimisticUpdatedRecord,
+          memorialId
         );
 
         // Update local state optimistically
@@ -818,7 +831,7 @@ export default function ThemedMemoryWall({
         } as MediaRecordWithSocial;
 
         const finalUpdatedMemory =
-          convertMediaRecordToMemory(finalUpdatedRecord);
+          convertMediaRecordToMemory(finalUpdatedRecord, memorialId);
 
         // Update with final server data
         setMemories((prev) =>
@@ -832,6 +845,16 @@ export default function ThemedMemoryWall({
             record.uuid === editingMemory.id ? finalUpdatedRecord : record
           )
         );
+
+        // If this was a text memory update, invalidate the text content cache
+        if (updateData.textContent !== undefined && finalUpdatedRecord.mediaType === 'text') {
+          console.log('Text memory updated, invalidating cache', { 
+            memorialId, 
+            uuid: editingMemory.id,
+            newContentLength: updateData.textContent?.length || 0 
+          });
+          invalidateTextContentCache(memorialId, editingMemory.id);
+        }
 
         // Show success toast
         toast({
