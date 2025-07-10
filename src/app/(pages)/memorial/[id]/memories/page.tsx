@@ -71,6 +71,7 @@ export default async function MemoryWallPage({
       initialLastKey={initialLastKey}
       isOwner={isOwner}
       currentUserId={session.user.id}
+      memorial={memorial}
     />
   );
 }

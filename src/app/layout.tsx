@@ -5,6 +5,7 @@ import NavigationBar from '../components/navigation/navigation-bar';
 import { authOptions } from '@/lib/auth';
 import { getServerSession } from 'next-auth/next';
 import Providers from './providers';
+import { Toaster } from '@/components/ui/toaster';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -56,6 +57,7 @@ export default async function RootLayout({
         <Providers>
           <NavigationBar session={session} />
           {children}
+          <Toaster />
         </Providers>
       </body>
     </html>
