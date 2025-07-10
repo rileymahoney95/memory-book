@@ -1,30 +1,25 @@
 # TODO
 
-## Memorial Overview
-- address link
-
 ## Memeory Wall
-- likes/comments
+- video thumbnail
 - change how previewing works
-- text memories
-
-
-## Build out memorial dashboard
-
-- update photos
 
 ## Memorial creation
   - stock photos for cover photo
-
-
-## Analytics
-- track where users are churning out
-- posthog
 
 ## Emailing
 - email signup
 - feedback form that sends to feedback@memorybook.com
 - support@memorybook.com
+
+## Styling
+- memory cards
+- homepage makeover
+
+
+## Analytics
+- track where users are churning out
+- posthog
 
 ## UI
 - fonts

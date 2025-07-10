@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { MediaRecordWithSocial } from '@/lib/dynamo/types/media-with-social';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -13,8 +12,11 @@ import { MemoryCardSocial } from '@/components/social/memory-card-social';
 import { LikeButton } from '@/components/social/like-button';
 import { SocialStats } from '@/components/social/social-stats';
 import { CommentsSection } from '@/components/social/comments-section';
-import { useTextContentFromDB, getTextPreview as getTextPreviewDB, validateTextContentLength, invalidateTextContentCache } from '@/hooks/use-text-content-db';
-import { MediaActionMenu } from '@/components/media/media-action-menu';
+import {
+  useTextContentFromDB,
+  getTextPreview as getTextPreviewDB,
+  invalidateTextContentCache,
+} from '@/hooks/use-text-content-db';
 import { MediaEditModal } from '@/components/media/media-edit-modal';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 import { MediaUpdateInput } from '@/lib/validation/media-schemas';
@@ -30,13 +32,23 @@ interface TextMemoryPreviewProps {
 }
 
 const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
-  const { content, loading, error } = useTextContentFromDB(
+  // First try to use content from memory object (optimistic updates)
+  const hasMemoryContent = memory.type === 'text' && !!memory.content;
+
+  const {
+    content: hookContent,
+    loading,
+    error,
+  } = useTextContentFromDB(
     memory.memorialId,
     memory.id,
-    { enabled: memory.type === 'text' }
+    { enabled: memory.type === 'text' && !hasMemoryContent } // Only use hook as fallback
   );
 
-  if (loading) {
+  // Use memory content if available, otherwise use hook content
+  const content = hasMemoryContent ? memory.content : hookContent;
+
+  if (!hasMemoryContent && loading) {
     return (
       <div className='flex items-center justify-center h-full'>
         <div className='text-center'>
@@ -46,7 +58,7 @@ const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
     );
   }
 
-  if (error) {
+  if (!hasMemoryContent && error) {
     return (
       <div className='flex items-center justify-center h-full'>
         <div className='text-center'>
@@ -56,7 +68,7 @@ const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
     );
   }
 
-  const preview = getTextPreviewDB(content);
+  const preview = getTextPreviewDB(content || null);
 
   return (
     <div className='flex items-center justify-center h-full p-4'>
@@ -76,11 +88,10 @@ const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
 };
 
 const TextMemoryModal: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
-  const { content, loading, error, wordCount, characterCount, lastEditedAt } = useTextContentFromDB(
-    memory.memorialId,
-    memory.id,
-    { enabled: memory.type === 'text' }
-  );
+  const { content, loading, error, wordCount, characterCount, lastEditedAt } =
+    useTextContentFromDB(memory.memorialId, memory.id, {
+      enabled: memory.type === 'text',
+    });
 
   if (loading) {
     return (
@@ -107,9 +118,13 @@ const TextMemoryModal: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
       </div>
       {content && (
         <div className='mt-4 text-sm text-gray-500 border-t pt-4'>
-          <span>{wordCount} words • {characterCount} characters</span>
+          <span>
+            {wordCount} words • {characterCount} characters
+          </span>
           {lastEditedAt && (
-            <span className='ml-4'>Last edited: {new Date(lastEditedAt).toLocaleDateString()}</span>
+            <span className='ml-4'>
+              Last edited: {new Date(lastEditedAt).toLocaleDateString()}
+            </span>
           )}
         </div>
       )}
@@ -154,7 +169,10 @@ interface ThemedMemoryWallProps {
 }
 
 // Convert function outside component to avoid recreating on every render
-const convertMediaRecordToMemory = (record: MediaRecordWithSocial, memorialId: string): Memory => {
+const convertMediaRecordToMemory = (
+  record: MediaRecordWithSocial,
+  memorialId: string
+): Memory => {
   // Format contributor name properly, handling undefined values
   const getContributorName = () => {
     const firstName = record.contributorFirstName?.trim();
@@ -175,6 +193,7 @@ const convertMediaRecordToMemory = (record: MediaRecordWithSocial, memorialId: s
   return {
     id: record.uuid,
     type: record.mediaType as 'image' | 'video' | 'audio' | 'text',
+    content: record.textContent, // Map textContent from MediaRecord to content field
     caption: record.caption,
     author: {
       name: getContributorName(),
@@ -216,7 +235,7 @@ export default function ThemedMemoryWall({
   const [originalRecords, setOriginalRecords] =
     useState<MediaRecordWithSocial[]>(initialItems);
   const [memories, setMemories] = useState<Memory[]>(
-    initialItems.map(record => convertMediaRecordToMemory(record, memorialId))
+    initialItems.map((record) => convertMediaRecordToMemory(record, memorialId))
   );
   const [filteredMemories, setFilteredMemories] = useState<Memory[]>(memories);
   const [hasMore, setHasMore] = useState(initialHasMore);
@@ -309,7 +328,9 @@ export default function ThemedMemoryWall({
       const data = await response.json();
       // Handle the new API response structure with social data
       const newRecords: MediaRecordWithSocial[] = data.items;
-      const newMemories = newRecords.map(record => convertMediaRecordToMemory(record, memorialId));
+      const newMemories = newRecords.map((record) =>
+        convertMediaRecordToMemory(record, memorialId)
+      );
 
       // Use functional updates to avoid dependency on current state
       setOriginalRecords((prev) => {
@@ -784,17 +805,19 @@ export default function ThemedMemoryWall({
         );
 
         // Update local state optimistically
-        setMemories((prev) =>
-          prev.map((memory) =>
+        setMemories((prev) => {
+          const updated = prev.map((memory) =>
             memory.id === editingMemory.id ? optimisticUpdatedMemory : memory
-          )
-        );
+          );
+          return updated;
+        });
 
-        setOriginalRecords((prev) =>
-          prev.map((record) =>
+        setOriginalRecords((prev) => {
+          const updated = prev.map((record) =>
             record.uuid === editingMemory.id ? optimisticUpdatedRecord : record
-          )
-        );
+          );
+          return updated;
+        });
 
         // Make API call with retry mechanism
         const result = await retryMediaOperation(async () => {
@@ -830,29 +853,31 @@ export default function ThemedMemoryWall({
           ...serverUpdatedMedia,
         } as MediaRecordWithSocial;
 
-        const finalUpdatedMemory =
-          convertMediaRecordToMemory(finalUpdatedRecord, memorialId);
+        const finalUpdatedMemory = convertMediaRecordToMemory(
+          finalUpdatedRecord,
+          memorialId
+        );
 
         // Update with final server data
-        setMemories((prev) =>
-          prev.map((memory) =>
+        setMemories((prev) => {
+          const updated = prev.map((memory) =>
             memory.id === editingMemory.id ? finalUpdatedMemory : memory
-          )
-        );
+          );
+          return updated;
+        });
 
-        setOriginalRecords((prev) =>
-          prev.map((record) =>
+        setOriginalRecords((prev) => {
+          const updated = prev.map((record) =>
             record.uuid === editingMemory.id ? finalUpdatedRecord : record
-          )
-        );
+          );
+          return updated;
+        });
 
         // If this was a text memory update, invalidate the text content cache
-        if (updateData.textContent !== undefined && finalUpdatedRecord.mediaType === 'text') {
-          console.log('Text memory updated, invalidating cache', { 
-            memorialId, 
-            uuid: editingMemory.id,
-            newContentLength: updateData.textContent?.length || 0 
-          });
+        if (
+          updateData.textContent !== undefined &&
+          finalUpdatedRecord.mediaType === 'text'
+        ) {
           invalidateTextContentCache(memorialId, editingMemory.id);
         }
 
@@ -924,7 +949,7 @@ export default function ThemedMemoryWall({
       >
         {/* Media Container with fixed aspect ratio */}
         <div
-          className='relative w-full h-48 bg-gradient-to-br from-gray-50 to-gray-100'
+          className='relative w-full h-48'
           onClick={() => handleMemoryClick(memory)}
         >
           {memory.type === 'image' || memory.type === 'video' ? (
