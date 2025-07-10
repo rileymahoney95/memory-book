@@ -20,14 +20,21 @@ import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 import { MediaUpdateInput } from '@/lib/validation/media-schemas';
 import { useToast } from '@/hooks/use-toast';
 import { retryMediaOperation, classifyError } from '@/lib/utils/retry';
+import {
+  canEditMedia,
+  canDeleteMedia,
+} from '@/lib/permissions/media-permissions-client';
 
 interface TextMemoryPreviewProps {
   memory: Memory;
 }
 
 const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
-  const { content, loading, error } = useTextContent(memory.s3Key, memory.type === 'text');
-  
+  const { content, loading, error } = useTextContent(
+    memory.s3Key,
+    memory.type === 'text'
+  );
+
   if (loading) {
     return (
       <div className='flex items-center justify-center h-full'>
@@ -49,7 +56,7 @@ const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
   }
 
   const preview = getTextPreview(content);
-  
+
   return (
     <div className='flex items-center justify-center h-full p-4'>
       <div className='w-full'>
@@ -68,8 +75,11 @@ const TextMemoryPreview: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
 };
 
 const TextMemoryModal: React.FC<TextMemoryPreviewProps> = ({ memory }) => {
-  const { content, loading, error } = useTextContent(memory.s3Key, memory.type === 'text');
-  
+  const { content, loading, error } = useTextContent(
+    memory.s3Key,
+    memory.type === 'text'
+  );
+
   if (loading) {
     return (
       <div className='text-center p-8'>
@@ -219,11 +229,13 @@ export default function ThemedMemoryWall({
   const [commentsModalClosing, setCommentsModalClosing] = useState(false);
   const [modalComments, setModalComments] = useState<any[]>([]);
   const [socialErrors, setSocialErrors] = useState<Record<string, string>>({});
-  
+
   // Edit modal state
   const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [updatingMemories, setUpdatingMemories] = useState<Set<string>>(new Set());
+  const [updatingMemories, setUpdatingMemories] = useState<Set<string>>(
+    new Set()
+  );
 
   // Helper function to handle social data updates
   const handleSocialUpdate = useCallback(
@@ -588,7 +600,10 @@ export default function ThemedMemoryWall({
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          const error = new Error(errorData.error || `HTTP ${response.status}: Failed to delete memory`);
+          const error = new Error(
+            errorData.error ||
+              `HTTP ${response.status}: Failed to delete memory`
+          );
           (error as any).status = response.status;
           throw error;
         }
@@ -603,29 +618,29 @@ export default function ThemedMemoryWall({
       );
 
       closeDeleteDialog();
-      
+
       // Show success toast
       toast({
-        title: "Memory deleted successfully",
-        description: "The memory has been removed from the memorial.",
+        title: 'Memory deleted successfully',
+        description: 'The memory has been removed from the memorial.',
       });
     } catch (error) {
       console.error('Error deleting memory:', error);
-      
+
       // Enhanced error handling with classification
       const errorContext = classifyError(
         error instanceof Error ? error : new Error('Unknown error'),
         'delete memory'
       );
-        
+
       toast({
-        variant: "destructive",
-        title: "Failed to delete memory",
+        variant: 'destructive',
+        title: 'Failed to delete memory',
         description: errorContext.userMessage,
         action: errorContext.canRetry ? (
           <button
             onClick={() => confirmDelete()}
-            className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+            className='inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50'
           >
             Retry
           </button>
@@ -731,131 +746,144 @@ export default function ThemedMemoryWall({
     setIsEditModalOpen(true);
   }, []);
 
-  const handleSaveMemory = useCallback(async (updateData: MediaUpdateInput) => {
-    if (!editingMemory) return;
+  const handleSaveMemory = useCallback(
+    async (updateData: MediaUpdateInput) => {
+      if (!editingMemory) return;
 
-    const originalMemory = editingMemory;
-    const originalRecord = originalRecords.find(r => r.uuid === editingMemory.id);
-    
-    // Add to updating set
-    setUpdatingMemories(prev => new Set([...prev, editingMemory.id]));
-    
-    try {
-      // OPTIMISTIC UPDATE: Update UI immediately
-      const optimisticUpdatedRecord = {
-        ...originalRecord,
-        ...updateData,
-        updatedAt: new Date().toISOString(),
-      } as MediaRecordWithSocial;
-
-      const optimisticUpdatedMemory = convertMediaRecordToMemory(optimisticUpdatedRecord);
-
-      // Update local state optimistically
-      setMemories(prev => 
-        prev.map(memory => 
-          memory.id === editingMemory.id ? optimisticUpdatedMemory : memory
-        )
+      const originalMemory = editingMemory;
+      const originalRecord = originalRecords.find(
+        (r) => r.uuid === editingMemory.id
       );
 
-      setOriginalRecords(prev => 
-        prev.map(record => 
-          record.uuid === editingMemory.id ? optimisticUpdatedRecord : record
-        )
-      );
+      // Add to updating set
+      setUpdatingMemories((prev) => new Set([...prev, editingMemory.id]));
 
-      // Make API call with retry mechanism
-      const result = await retryMediaOperation(async () => {
-        const response = await fetch(`/api/media/${memorialId}/${editingMemory.id}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(updateData),
+      try {
+        // OPTIMISTIC UPDATE: Update UI immediately
+        const optimisticUpdatedRecord = {
+          ...originalRecord,
+          ...updateData,
+          updatedAt: new Date().toISOString(),
+        } as MediaRecordWithSocial;
+
+        const optimisticUpdatedMemory = convertMediaRecordToMemory(
+          optimisticUpdatedRecord
+        );
+
+        // Update local state optimistically
+        setMemories((prev) =>
+          prev.map((memory) =>
+            memory.id === editingMemory.id ? optimisticUpdatedMemory : memory
+          )
+        );
+
+        setOriginalRecords((prev) =>
+          prev.map((record) =>
+            record.uuid === editingMemory.id ? optimisticUpdatedRecord : record
+          )
+        );
+
+        // Make API call with retry mechanism
+        const result = await retryMediaOperation(async () => {
+          const response = await fetch(
+            `/api/media/${memorialId}/${editingMemory.id}`,
+            {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(updateData),
+            }
+          );
+
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            const error = new Error(
+              errorData.message ||
+                `HTTP ${response.status}: Failed to update memory`
+            );
+            (error as any).status = response.status;
+            throw error;
+          }
+
+          return response.json();
+        }, 'update');
+
+        const serverUpdatedMedia = result.media;
+
+        // Update with server response (in case server made additional changes)
+        const finalUpdatedRecord = {
+          ...originalRecord,
+          ...serverUpdatedMedia,
+        } as MediaRecordWithSocial;
+
+        const finalUpdatedMemory =
+          convertMediaRecordToMemory(finalUpdatedRecord);
+
+        // Update with final server data
+        setMemories((prev) =>
+          prev.map((memory) =>
+            memory.id === editingMemory.id ? finalUpdatedMemory : memory
+          )
+        );
+
+        setOriginalRecords((prev) =>
+          prev.map((record) =>
+            record.uuid === editingMemory.id ? finalUpdatedRecord : record
+          )
+        );
+
+        // Show success toast
+        toast({
+          title: 'Memory updated successfully',
+          description: 'Your changes have been saved.',
+        });
+      } catch (error) {
+        // ROLLBACK: Restore original state on failure
+        setMemories((prev) =>
+          prev.map((memory) =>
+            memory.id === editingMemory.id ? originalMemory : memory
+          )
+        );
+
+        setOriginalRecords((prev) =>
+          prev.map((record) =>
+            record.uuid === editingMemory.id ? originalRecord || record : record
+          )
+        );
+
+        // Enhanced error handling with classification
+        const errorContext = classifyError(
+          error instanceof Error ? error : new Error('Unknown error'),
+          'update memory'
+        );
+
+        toast({
+          variant: 'destructive',
+          title: 'Failed to update memory',
+          description: errorContext.userMessage,
+          action: errorContext.canRetry ? (
+            <button
+              onClick={() => handleSaveMemory(updateData)}
+              className='inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50'
+            >
+              Retry
+            </button>
+          ) : undefined,
         });
 
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          const error = new Error(errorData.message || `HTTP ${response.status}: Failed to update memory`);
-          (error as any).status = response.status;
-          throw error;
-        }
-
-        return response.json();
-      }, 'update');
-
-      const serverUpdatedMedia = result.media;
-
-      // Update with server response (in case server made additional changes)
-      const finalUpdatedRecord = {
-        ...originalRecord,
-        ...serverUpdatedMedia,
-      } as MediaRecordWithSocial;
-
-      const finalUpdatedMemory = convertMediaRecordToMemory(finalUpdatedRecord);
-
-      // Update with final server data
-      setMemories(prev => 
-        prev.map(memory => 
-          memory.id === editingMemory.id ? finalUpdatedMemory : memory
-        )
-      );
-
-      setOriginalRecords(prev => 
-        prev.map(record => 
-          record.uuid === editingMemory.id ? finalUpdatedRecord : record
-        )
-      );
-
-      // Show success toast
-      toast({
-        title: "Memory updated successfully",
-        description: "Your changes have been saved.",
-      });
-
-    } catch (error) {
-      // ROLLBACK: Restore original state on failure
-      setMemories(prev => 
-        prev.map(memory => 
-          memory.id === editingMemory.id ? originalMemory : memory
-        )
-      );
-
-      setOriginalRecords(prev => 
-        prev.map(record => 
-          record.uuid === editingMemory.id ? originalRecord || record : record
-        )
-      );
-
-      // Enhanced error handling with classification
-      const errorContext = classifyError(
-        error instanceof Error ? error : new Error('Unknown error'),
-        'update memory'
-      );
-      
-      toast({
-        variant: "destructive",
-        title: "Failed to update memory",
-        description: errorContext.userMessage,
-        action: errorContext.canRetry ? (
-          <button
-            onClick={() => handleSaveMemory(updateData)}
-            className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
-          >
-            Retry
-          </button>
-        ) : undefined,
-      });
-
-      throw error; // Re-throw so modal can handle loading state
-    } finally {
-      // Remove from updating set
-      setUpdatingMemories(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(editingMemory.id);
-        return newSet;
-      });
-    }
-  }, [editingMemory, originalRecords, memorialId, toast]);
+        throw error; // Re-throw so modal can handle loading state
+      } finally {
+        // Remove from updating set
+        setUpdatingMemories((prev) => {
+          const newSet = new Set(prev);
+          newSet.delete(editingMemory.id);
+          return newSet;
+        });
+      }
+    },
+    [editingMemory, originalRecords, memorialId, toast]
+  );
 
   const handleCloseEditModal = useCallback(() => {
     setIsEditModalOpen(false);
@@ -1004,27 +1032,84 @@ export default function ThemedMemoryWall({
             </div>
           )}
 
-
-          {/* Action Menu (Edit/Delete) */}
+          {/* Direct Edit/Delete Actions */}
           {currentUserId && !updatingMemories.has(memory.id) && (
             <div className='absolute top-2 right-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity'>
               <div className='flex items-center gap-2'>
-                {/* Ownership indicator */}
-                {originalRecords.find(r => r.uuid === memory.id)?.uploadedByUserId === currentUserId && (
-                  <div className='bg-blue-500 text-white text-xs px-2 py-1 rounded-full shadow-lg'>
-                    Your memory
-                  </div>
-                )}
-                
-                {/* Action menu */}
-                <MediaActionMenu
-                  media={originalRecords.find(r => r.uuid === memory.id) || {} as MediaRecord}
-                  memorial={memorial}
-                  currentUserId={currentUserId}
-                  onEdit={() => handleEditMemory(memory)}
-                  onDelete={() => openDeleteDialog(memory)}
-                  className='bg-black/20 hover:bg-black/40'
-                />
+                {(() => {
+                  const mediaRecord = originalRecords.find(
+                    (r) => r.uuid === memory.id
+                  );
+
+                  if (!mediaRecord) return null;
+
+                  const canEdit = canEditMedia(
+                    currentUserId,
+                    mediaRecord,
+                    memorial
+                  );
+                  const canDelete = canDeleteMedia(
+                    currentUserId,
+                    mediaRecord,
+                    memorial
+                  );
+
+                  return (
+                    <>
+                      {/* Edit Icon */}
+                      {canEdit && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditMemory(memory);
+                          }}
+                          className='p-2 bg-white/90 hover:bg-white rounded-full shadow-lg transition-all duration-200 hover:scale-110'
+                          title='Edit memory'
+                        >
+                          <svg
+                            className='w-4 h-4 text-gray-700'
+                            fill='none'
+                            stroke='currentColor'
+                            viewBox='0 0 24 24'
+                          >
+                            <path
+                              strokeLinecap='round'
+                              strokeLinejoin='round'
+                              strokeWidth={2}
+                              d='M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z'
+                            />
+                          </svg>
+                        </button>
+                      )}
+
+                      {/* Delete Icon */}
+                      {canDelete && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDeleteDialog(memory);
+                          }}
+                          className='p-2 bg-white/90 hover:bg-red-50 rounded-full shadow-lg transition-all duration-200 hover:scale-110'
+                          title='Delete memory'
+                        >
+                          <svg
+                            className='w-4 h-4 text-red-600'
+                            fill='none'
+                            stroke='currentColor'
+                            viewBox='0 0 24 24'
+                          >
+                            <path
+                              strokeLinecap='round'
+                              strokeLinejoin='round'
+                              strokeWidth={2}
+                              d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'
+                            />
+                          </svg>
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -1053,16 +1138,20 @@ export default function ThemedMemoryWall({
               </div>
             </div>
 
-            <MemoryCardSocial
-              media={
-                originalRecords.find((record) => record.uuid === memory.id) ||
-                ({} as MediaRecordWithSocial)
-              }
-              memorialId={memorialId}
-              currentUserId={currentUserId}
-              onCommentsModalOpen={handleCommentsModalOpen}
-              compact
-            />
+            {(() => {
+              const mediaRecord = originalRecords.find(
+                (record) => record.uuid === memory.id
+              );
+              return mediaRecord ? (
+                <MemoryCardSocial
+                  media={mediaRecord}
+                  memorialId={memorialId}
+                  currentUserId={currentUserId}
+                  onCommentsModalOpen={handleCommentsModalOpen}
+                  compact
+                />
+              ) : null;
+            })()}
           </div>
         </div>
       </div>
@@ -1562,15 +1651,21 @@ export default function ThemedMemoryWall({
           )}
 
         {/* Edit Modal */}
-        {editingMemory && (
-          <MediaEditModal
-            media={originalRecords.find(r => r.uuid === editingMemory.id) || {} as MediaRecord}
-            memorialId={memorialId}
-            isOpen={isEditModalOpen}
-            onClose={handleCloseEditModal}
-            onSave={handleSaveMemory}
-          />
-        )}
+        {editingMemory &&
+          (() => {
+            const mediaRecord = originalRecords.find(
+              (r) => r.uuid === editingMemory.id
+            );
+            return mediaRecord ? (
+              <MediaEditModal
+                media={mediaRecord}
+                memorialId={memorialId}
+                isOpen={isEditModalOpen}
+                onClose={handleCloseEditModal}
+                onSave={handleSaveMemory}
+              />
+            ) : null;
+          })()}
 
         {/* Delete Confirmation Dialog */}
         <DeleteConfirmationDialog
