@@ -1,0 +1,3 @@
+- not liable for meida loss
+- not liable for others posting negative or inappropriate content
+- 
