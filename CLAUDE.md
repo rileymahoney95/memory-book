@@ -16,6 +16,11 @@ npm run build        # Build for production
 npm run start        # Start production server
 ```
 
+#### Authenticate with the AWS OU for this app
+```bash
+export AWS_PROFILE=memorybook
+```
+
 There is not yet a lint command. Test code by running a build.
 
 ### Testing
@@ -81,6 +86,23 @@ The project uses standard Next.js testing patterns. Check existing test files to
 - **Validation**: Real-time character counting and length validation
 - **Benefits**: Immediate edit consistency, faster loading, simplified architecture
 
+#### Email Service (AWS SES)
+
+- **Service**: AWS Simple Email Service (SES) for transactional emails
+- **Primary Use**: Support request system with dual email flow
+- **Email Flow**:
+  - User submits support request → Confirmation email to user + Forward email to support team
+  - Generates unique ticket IDs for tracking
+- **Templates**: React-based HTML email templates with MemoryBook branding
+- **Location**: `/src/lib/email/` (service, templates, types)
+- **API Endpoint**: `POST /api/support/send-email` handles support form submissions
+- **Environment Requirements**: AWS SES region, from/support emails, AWS credentials
+- **Production Notes**: Requires SES production access for sending to unverified email addresses
+- **Limitations**: File attachments mentioned in emails but not actually attached (SES SendEmailCommand limitation)
+
+#### Supporting Lambdas
+- **Video Processor**: Uses ffmpeg to generate video thumbnails. Triggered by S3 object creation /src/external-modules/lambdas/video-processor/
+
 ### Key API Routes
 
 ```
@@ -92,6 +114,7 @@ The project uses standard Next.js testing patterns. Check existing test files to
 /api/media/[memorialId]/[uuid]       # Media update operations
 /api/comments/                       # Comments CRUD operations
 /api/likes/                          # Likes toggle and count operations
+/api/support/send-email              # Support request email system
 /api/payment/                        # Stripe integration (future)
 ```
 
@@ -131,21 +154,20 @@ The project uses standard Next.js testing patterns. Check existing test files to
 
 ```typescript
 // Use DynamoDB-primary hook for text content
-const { content, loading, error, wordCount, characterCount, permissions } = useTextContentFromDB(
-  memorialId,
-  uuid,
-  { enabled: mediaType === 'text' }
-);
+const { content, loading, error, wordCount, characterCount, permissions } =
+  useTextContentFromDB(memorialId, uuid, { enabled: mediaType === 'text' });
 
 // Display with enhanced metadata
-{content && (
-  <div>
-    <div className="whitespace-pre-wrap">{content}</div>
-    <div className="text-sm text-gray-500 mt-2">
-      {wordCount} words • {characterCount} characters
+{
+  content && (
+    <div>
+      <div className='whitespace-pre-wrap'>{content}</div>
+      <div className='text-sm text-gray-500 mt-2'>
+        {wordCount} words • {characterCount} characters
+      </div>
     </div>
-  </div>
-)}
+  );
+}
 ```
 
 #### Safe Contributor Display Pattern (CRITICAL)
@@ -214,6 +236,15 @@ AWS_REGION=               # AWS region
 AWS_ACCESS_KEY_ID=        # AWS credentials
 AWS_SECRET_ACCESS_KEY=    # AWS credentials
 S3_BUCKET_NAME=           # S3 bucket for media storage
+```
+
+### Email Service (Optional)
+
+```
+AWS_SES_REGION=           # AWS SES region (defaults to us-east-1)
+AWS_SES_FROM_EMAIL=       # Verified sender email address
+AWS_SES_FROM_NAME=        # Sender display name
+SUPPORT_EMAIL=            # Support team email address
 ```
 
 ### Optional
