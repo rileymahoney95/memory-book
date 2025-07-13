@@ -40,4 +40,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-lambda-layer/
+# Lambda layer build artifacts (keep source files but ignore build outputs)
+lambda-layer/ffmpeg-*
+lambda-layer/lambda-layer-*
+lambda-layer/media-processing-*
+**/node_modules
+
+# Lambda deployment packages
+src/external-modules/lambdas/**/*.zip
