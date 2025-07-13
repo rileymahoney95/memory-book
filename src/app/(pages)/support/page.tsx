@@ -126,7 +126,7 @@ export default function SupportPage() {
                 Support Request Submitted!
               </h1>
               <p className='text-lg text-muted-foreground mb-6'>
-                Thank you for reaching out. We've received your support request
+                Thank you for reaching out. We&apos;ve received your support request
                 and will get back to you within 24 hours.
               </p>
               {ticketId && (
@@ -136,7 +136,7 @@ export default function SupportPage() {
                     <span className='font-mono'>{ticketId}</span>
                   </p>
                   <p className='text-xs text-amber-700 mt-1'>
-                    Please save this ID for your records. You'll also receive it
+                    Please save this ID for your records. You&apos;ll also receive it
                     via email.
                   </p>
                 </div>
@@ -147,11 +147,11 @@ export default function SupportPage() {
                 </h3>
                 <ul className='text-left text-muted-foreground space-y-2'>
                   <li>
-                    • You'll receive a confirmation email with your ticket
+                    • You&apos;ll receive a confirmation email with your ticket
                     number
                   </li>
                   <li>• Our support team will review your request</li>
-                  <li>• We'll respond within 24 hours with next steps</li>
+                  <li>• We&apos;ll respond within 24 hours with next steps</li>
                   <li>• You can track your request status via email updates</li>
                 </ul>
               </div>
@@ -215,7 +215,7 @@ export default function SupportPage() {
               Get Support
             </h1>
             <p className='text-lg text-muted-foreground max-w-2xl mx-auto'>
-              Need help with MemoryBook? We're here to assist you. Submit a
+              Need help with MemoryBook? We&apos;re here to assist you. Submit a
               support request and our team will get back to you as soon as
               possible.
             </p>

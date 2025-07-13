@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { ArrowLeft, Heart, Scale } from 'lucide-react';
+import { Heart, Scale } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 
 export default function TermsOfService() {
   return (
@@ -36,8 +35,8 @@ export default function TermsOfService() {
             </CardHeader>
             <CardContent className='prose prose-amber max-w-none'>
               <p>
-                By accessing or using MemoryBook ("Service"), you agree to be
-                bound by these Terms of Service ("Terms"). If you disagree with
+                By accessing or using MemoryBook (&quot;Service&quot;), you agree to be
+                bound by these Terms of Service (&quot;Terms&quot;). If you disagree with
                 any part of these terms, you may not access the Service.
               </p>
               <p>
@@ -119,7 +118,7 @@ export default function TermsOfService() {
               <p>
                 You retain ownership of all content you upload to MemoryBook,
                 including photos, videos, audio, text, and other materials
-                ("User Content"). By uploading content, you grant us a
+                (&quot;User Content&quot;). By uploading content, you grant us a
                 non-exclusive, worldwide, royalty-free license to use, display,
                 reproduce, and distribute your content solely for the purpose of
                 providing our Service.
@@ -146,8 +145,8 @@ export default function TermsOfService() {
               <br />
               <h4>4.3 Memorial Ownership and Access</h4>
               <p>
-                The user who creates a memorial is considered the "Memorial
-                Owner" and has primary control over the memorial's content,
+                The user who creates a memorial is considered the &quot;Memorial
+                Owner&quot; and has primary control over the memorial&apos;s content,
                 privacy settings, and contributor access. Memorial Owners may
                 invite family members and friends as contributors with specific
                 permissions.
@@ -280,7 +279,7 @@ export default function TermsOfService() {
                   offensive
                 </li>
                 <li>
-                  Share or distribute other users' content without permission
+                  Share or distribute other users&apos; content without permission
                 </li>
               </ul>
             </CardContent>
@@ -395,7 +394,7 @@ export default function TermsOfService() {
             <CardContent className='prose prose-amber max-w-none'>
               <h4>12.1 Service Disclaimer</h4>
               <p>
-                MemoryBook is provided "as is" without warranties of any kind,
+                MemoryBook is provided &quot;as is&quot; without warranties of any kind,
                 either express or implied. We do not warrant that the Service
                 will be uninterrupted, secure, or error-free.
               </p>

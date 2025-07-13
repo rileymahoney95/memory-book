@@ -7,7 +7,7 @@ import { logEdgeSecurityEvent, logEdgeError, edgeRateLimitLogger } from './edge-
 export const EDGE_RATE_LIMITS = {
   // Authentication endpoints - stricter limits
   auth: {
-    requests: 5,
+    requests: 15,
     window: 60000, // 1 minute in ms
   },
   // Media upload endpoints - moderate limits

@@ -12,14 +12,21 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error(error);
+    console.log(
+      '[GlobalError] Component rendered due to error:',
+      error?.message
+    );
   }, [error]);
 
   return (
-    <html>
-      <body>
-        <h2>Something went wrong!</h2>
-        <button onClick={() => reset()}>Try again</button>
-      </body>
-    </html>
+    <div className='min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center'>
+      <h2 className='text-2xl font-semibold'>Something went wrong!</h2>
+      <button
+        onClick={() => reset()}
+        className='px-4 py-2 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-medium'
+      >
+        Try again
+      </button>
+    </div>
   );
 }

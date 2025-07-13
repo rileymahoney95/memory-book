@@ -118,7 +118,7 @@ const sampleMemories: Memory[] = [
 ]
 
 export default function MemoryWallPage() {
-  const [memories, setMemories] = useState<Memory[]>(sampleMemories)
+  const [memories] = useState<Memory[]>(sampleMemories)
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedFilter, setSelectedFilter] = useState("all")
   const [isLoading, setIsLoading] = useState(false)
@@ -136,18 +136,18 @@ export default function MemoryWallPage() {
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
   }
 
-  const getCardHeight = (memory: Memory) => {
-    switch (memory.type) {
-      case "text":
-        return memory.content.length > 200 ? "h-80" : "h-64"
-      case "video":
-        return "h-96"
-      case "audio":
-        return "h-48"
-      default:
-        return "h-80"
-    }
-  }
+  // const getCardHeight = (memory: Memory) => {
+  //   switch (memory.type) {
+  //     case "text":
+  //       return memory.content.length > 200 ? "h-80" : "h-64"
+  //     case "video":
+  //       return "h-96"
+  //     case "audio":
+  //       return "h-48"
+  //     default:
+  //       return "h-80"
+  //   }
+  // }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100">
@@ -213,7 +213,7 @@ export default function MemoryWallPage() {
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Louie Mahoney</h1>
           <p className="text-muted-foreground mb-1">June 1, 2025 — June 10, 2025 • Church</p>
-          <p className="text-lg italic text-amber-600">"good boy"</p>
+          <p className="text-lg italic text-amber-600">&quot;good boy&quot;</p>
         </div>
 
         {/* Navigation Tabs */}

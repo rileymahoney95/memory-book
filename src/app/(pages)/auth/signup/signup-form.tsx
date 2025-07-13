@@ -1,30 +1,5 @@
-'use client';
-
-import { signIn } from 'next-auth/react';
-import Image from 'next/image';
+import RegisterForm from '@/components/auth/register-form';
 
 export default function SignUpForm() {
-  const handleGoogleSignUp = () => {
-    signIn('google', {
-      callbackUrl: '/onboarding/welcome',
-    });
-  };
-
-  return (
-    <div className='mt-8 space-y-6'>
-      <button
-        onClick={handleGoogleSignUp}
-        className='w-full flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50'
-      >
-        <Image
-          src='/image.png'
-          alt='Google logo'
-          width={20}
-          height={20}
-          className='mr-2'
-        />
-        Continue with Google
-      </button>
-    </div>
-  );
+  return <RegisterForm redirectTo='/onboarding/welcome' />;
 }

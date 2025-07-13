@@ -17,7 +17,7 @@ const memoryStore = new Map<string, { count: number; resetTime: number }>();
 export const RATE_LIMITS = {
   // Authentication endpoints - stricter limits
   auth: {
-    requests: 5,
+    requests: 15,
     window: "1 m" as const,
     blockDuration: "15 m" as const,
   },

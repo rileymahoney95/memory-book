@@ -20,6 +20,10 @@ export class DynamoUsersClient extends BaseDynamoClient {
     const record: UserRecord = {
       ...user,
       createdAt: new Date().toISOString(),
+      // Default values for new fields for backward compatibility
+      emailVerified: user.emailVerified ?? (user.provider === 'google' ? true : false),
+      provider: user.provider,
+      providerId: user.providerId,
     };
 
     await this.client.send(
@@ -63,10 +67,21 @@ export class DynamoUsersClient extends BaseDynamoClient {
     return null;
   }
 
-  async createOrGetUser(email: string, name: string): Promise<UserRecord> {
+  async createOrGetUser(email: string, name: string, provider?: string, providerId?: string): Promise<UserRecord> {
     // First try to get existing user by email
     const existingUser = await this.getUserByEmail(email);
     if (existingUser) {
+      // Migrate existing users to have emailVerified flag if missing
+      if (existingUser.emailVerified === undefined) {
+        await this.updateUser(existingUser.userId, {
+          emailVerified: provider === 'google' ? true : false,
+          provider: provider,
+          providerId: providerId,
+        });
+        existingUser.emailVerified = provider === 'google' ? true : false;
+        existingUser.provider = provider;
+        existingUser.providerId = providerId;
+      }
       return existingUser;
     }
 
@@ -77,6 +92,9 @@ export class DynamoUsersClient extends BaseDynamoClient {
       email,
       name,
       role: 'user',
+      provider,
+      providerId,
+      emailVerified: provider === 'google' ? true : false,
     };
 
     return await this.createUser(newUser);
@@ -125,5 +143,117 @@ export class DynamoUsersClient extends BaseDynamoClient {
         Key: { userId },
       })
     );
+  }
+
+  // Email verification methods
+  async updateUserVerification(userId: string, verified: boolean): Promise<void> {
+    await this.client.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: { userId },
+        UpdateExpression: 'SET emailVerified = :verified, emailVerificationToken = :token, emailVerificationExpires = :expires',
+        ExpressionAttributeValues: {
+          ':verified': verified,
+          ':token': verified ? undefined : null, // Clear token when verified
+          ':expires': verified ? undefined : null, // Clear expiration when verified
+        },
+      })
+    );
+  }
+
+  async getUserByVerificationToken(token: string): Promise<UserRecord | null> {
+    const response = await this.client.send(
+      new ScanCommand({
+        TableName: this.tableName,
+        FilterExpression: 'emailVerificationToken = :token AND emailVerificationExpires > :now',
+        ExpressionAttributeValues: {
+          ':token': token,
+          ':now': new Date().toISOString(),
+        },
+      })
+    );
+
+    if (response.Items && response.Items.length > 0) {
+      return response.Items[0] as UserRecord;
+    }
+
+    return null;
+  }
+
+  async incrementLoginAttempts(userId: string): Promise<void> {
+    const now = new Date().toISOString();
+    const lockoutDuration = 15 * 60 * 1000; // 15 minutes
+    const lockoutUntil = new Date(Date.now() + lockoutDuration).toISOString();
+
+    await this.client.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: { userId },
+        UpdateExpression: 'ADD loginAttempts :inc SET lockoutUntil = if_not_exists(lockoutUntil, :lockout)',
+        ExpressionAttributeValues: {
+          ':inc': 1,
+          ':lockout': lockoutUntil,
+        },
+      })
+    );
+  }
+
+  async clearLoginAttempts(userId: string): Promise<void> {
+    await this.client.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: { userId },
+        UpdateExpression: 'REMOVE loginAttempts, lockoutUntil',
+      })
+    );
+  }
+
+  async setEmailVerificationToken(userId: string, token: string, expiresAt: string): Promise<void> {
+    const now = new Date().toISOString();
+    await this.client.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: { userId },
+        UpdateExpression: 'SET emailVerificationToken = :token, emailVerificationExpires = :expires, emailVerificationSentAt = :sentAt',
+        ExpressionAttributeValues: {
+          ':token': token,
+          ':expires': expiresAt,
+          ':sentAt': now,
+        },
+      })
+    );
+  }
+
+  async setPasswordHash(userId: string, passwordHash: string): Promise<void> {
+    const now = new Date().toISOString();
+    await this.client.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: { userId },
+        UpdateExpression: 'SET passwordHash = :hash, lastPasswordChange = :changed',
+        ExpressionAttributeValues: {
+          ':hash': passwordHash,
+          ':changed': now,
+        },
+      })
+    );
+  }
+
+  async checkAccountLockout(userId: string): Promise<boolean> {
+    const user = await this.getUser(userId);
+    if (!user || !user.lockoutUntil) {
+      return false;
+    }
+
+    const lockoutTime = new Date(user.lockoutUntil);
+    const now = new Date();
+    
+    if (now < lockoutTime) {
+      return true; // Account is locked
+    }
+
+    // Lockout expired, clear it
+    await this.clearLoginAttempts(userId);
+    return false;
   }
 }

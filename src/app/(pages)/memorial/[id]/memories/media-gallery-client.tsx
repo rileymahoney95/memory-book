@@ -9,7 +9,7 @@ interface MediaGalleryClientProps {
   initialItems: MediaRecord[];
   memorialId: string;
   hasMore: boolean;
-  initialLastKey?: any;
+  initialLastKey?: Record<string, unknown>;
 }
 
 export default function MediaGalleryClient({
@@ -22,7 +22,7 @@ export default function MediaGalleryClient({
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
   const [selectedMedia, setSelectedMedia] = useState<MediaRecord | null>(null);
-  const [lastKey, setLastKey] = useState<any | undefined>(initialLastKey);
+  const [lastKey, setLastKey] = useState<Record<string, unknown> | undefined>(initialLastKey);
   const observer = useRef<IntersectionObserver | null>(null);
   const lastItemRef = useRef<HTMLDivElement | null>(null);
 
@@ -80,7 +80,7 @@ export default function MediaGalleryClient({
       // Deduplicate items to prevent duplicate keys
       const existingUuids = new Set(items.map((item) => item.uuid));
       const newItems = data.items.filter(
-        (item: any) => !existingUuids.has(item.uuid)
+        (item: MediaRecord) => !existingUuids.has(item.uuid)
       );
 
       setItems((prevItems) => [...prevItems, ...newItems]);

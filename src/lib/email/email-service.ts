@@ -1,5 +1,15 @@
 import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses';
-import { EmailOptions, EmailResult, EmailConfig } from './types';
+import {
+  EmailOptions,
+  EmailResult,
+  EmailConfig,
+  EmailVerificationData,
+  WelcomeEmailData,
+  EmailTemplateType,
+} from './types';
+import { renderEmailToHtml } from './templates/template-renderer';
+import { EmailVerificationTemplate } from './templates/email-verification';
+import { WelcomeTemplate } from './templates/welcome';
 import logger from '../logger';
 
 class EmailService {
@@ -22,10 +32,10 @@ class EmailService {
       const missingVars = [];
       if (!accessKeyId) missingVars.push('AWS_ACCESS_KEY_ID');
       if (!secretAccessKey) missingVars.push('AWS_SECRET_ACCESS_KEY');
-      
+
       throw new Error(
         `Missing required AWS credentials: ${missingVars.join(', ')}. ` +
-        'These environment variables are required for SES email service.'
+          'These environment variables are required for SES email service.'
       );
     }
 
@@ -83,6 +93,8 @@ class EmailService {
     } catch (error) {
       logger.error('Failed to send email', {
         error: error instanceof Error ? error.message : 'Unknown error',
+        name: (error as any)?.name,
+        code: (error as any)?.Code || (error as any)?.code,
         to: options.to,
         subject: options.subject,
       });
@@ -133,6 +145,129 @@ class EmailService {
 
   getConfig(): EmailConfig {
     return this.config;
+  }
+
+  // Email verification methods
+  async sendEmailVerification(
+    data: EmailVerificationData
+  ): Promise<EmailResult> {
+    try {
+      logger.info('Sending email verification', {
+        to: data.email,
+        name: data.name,
+      });
+
+      const html = await renderEmailToHtml(
+        EmailVerificationTemplate({
+          name: data.name,
+          verificationUrl: data.verificationUrl,
+          expiresIn: data.expiresIn,
+        })
+      );
+
+      return this.sendEmail({
+        to: data.email,
+        subject: 'Verify Your Email - MemoryBook',
+        html,
+      });
+    } catch (error) {
+      logger.error('Failed to send email verification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        to: data.email,
+      });
+
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Failed to send verification email',
+      };
+    }
+  }
+
+  async sendWelcomeEmail(data: WelcomeEmailData): Promise<EmailResult> {
+    try {
+      logger.info('Sending welcome email', {
+        to: data.email,
+        name: data.name,
+      });
+
+      const html = await renderEmailToHtml(
+        WelcomeTemplate({
+          name: data.name,
+          loginUrl: data.loginUrl,
+        })
+      );
+
+      return this.sendEmail({
+        to: data.email,
+        subject: 'Welcome to MemoryBook - Your Account is Ready!',
+        html,
+      });
+    } catch (error) {
+      logger.error('Failed to send welcome email', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        to: data.email,
+      });
+
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Failed to send welcome email',
+      };
+    }
+  }
+
+  // Generic template renderer method for future extensibility
+  async sendTemplateEmail(
+    templateType: EmailTemplateType,
+    templateData: any,
+    to: string,
+    subject: string
+  ): Promise<EmailResult> {
+    try {
+      let html: string;
+
+      switch (templateType) {
+        case 'email-verification':
+          html = await renderEmailToHtml(
+            EmailVerificationTemplate(templateData as EmailVerificationData)
+          );
+          break;
+
+        case 'welcome':
+          html = await renderEmailToHtml(
+            WelcomeTemplate(templateData as WelcomeEmailData)
+          );
+          break;
+
+        default:
+          throw new Error(`Unsupported template type: ${templateType}`);
+      }
+
+      return this.sendEmail({
+        to,
+        subject,
+        html,
+      });
+    } catch (error) {
+      logger.error('Failed to send template email', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        templateType,
+        to,
+      });
+
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Failed to send template email',
+      };
+    }
   }
 }
 

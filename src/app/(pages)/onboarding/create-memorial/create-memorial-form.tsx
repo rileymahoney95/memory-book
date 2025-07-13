@@ -25,13 +25,11 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import {
-  MemorialStatus,
   MemorialVisibility,
 } from '@/app/constants/memorial.constants';
 import {
   createMemorialSchema,
   sanitizeInput,
-  type CreateMemorialInput,
 } from '@/lib/validation/memorial-schemas';
 
 interface CreateMemorialFormProps {
@@ -273,7 +271,7 @@ export default function CreateMemorialForm({
 
       // Filter out undefined values
       const filteredData = Object.fromEntries(
-        Object.entries(updateData).filter(([_, value]) => value !== undefined)
+        Object.entries(updateData).filter(([, value]) => value !== undefined)
       );
 
       if (Object.keys(filteredData).length === 0) {

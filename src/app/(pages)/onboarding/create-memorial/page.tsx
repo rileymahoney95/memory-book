@@ -1,8 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { Heart, ArrowLeft } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import CreateMemorialForm from './create-memorial-form';
 
@@ -43,7 +42,7 @@ export default async function CreateMemorialPage() {
                 Create a Memorial
               </CardTitle>
               <p className='text-muted-foreground text-sm sm:text-base md:text-lg'>
-                Let's create a beautiful tribute to honor your loved one. We'll
+                Let&apos;s create a beautiful tribute to honor your loved one. We&apos;ll
                 guide you through each step.
               </p>
             </CardHeader>

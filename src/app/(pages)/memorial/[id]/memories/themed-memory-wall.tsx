@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { MediaRecordWithSocial } from '@/lib/dynamo/types/media-with-social';
+import { CommentRecord } from '@/lib/dynamo/types/comment.record';
+import { LikeRecord } from '@/lib/dynamo/types/like.record';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -146,8 +148,8 @@ interface Memory {
   likes: number;
   comments: number;
   userHasLiked?: boolean;
-  recentComments?: any[];
-  recentLikes?: any[];
+  recentComments?: CommentRecord[];
+  recentLikes?: LikeRecord[];
   thumbnail?: string;
   duration?: number;
   s3Key: string;
@@ -162,7 +164,7 @@ interface ThemedMemoryWallProps {
   initialItems: MediaRecordWithSocial[];
   memorialId: string;
   hasMore: boolean;
-  initialLastKey?: any;
+  initialLastKey?: Record<string, unknown> | string;
   isOwner: boolean;
   currentUserId?: string;
   memorial: MemorialRecord;
@@ -240,7 +242,7 @@ export default function ThemedMemoryWall({
   const [filteredMemories, setFilteredMemories] = useState<Memory[]>(memories);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
-  const [lastKey, setLastKey] = useState<any | undefined>(initialLastKey);
+  const [lastKey, setLastKey] = useState<Record<string, unknown> | string | undefined>(initialLastKey);
 
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -258,8 +260,8 @@ export default function ThemedMemoryWall({
     null
   );
   const [commentsModalClosing, setCommentsModalClosing] = useState(false);
-  const [modalComments, setModalComments] = useState<any[]>([]);
-  const [socialErrors, setSocialErrors] = useState<Record<string, string>>({});
+  const [modalComments, setModalComments] = useState<CommentRecord[]>([]);
+  // const [socialErrors, setSocialErrors] = useState<Record<string, string>>({});
 
   // Edit modal state
   const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
@@ -386,18 +388,19 @@ export default function ThemedMemoryWall({
   useEffect(() => {
     let filtered = memories;
 
-    if (searchQuery) {
-      filtered = filtered.filter(
-        (memory) =>
-          memory.caption?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          memory.author.name
-            .toLowerCase()
-            .includes(searchQuery.toLowerCase()) ||
-          memory.originalFileName
-            ?.toLowerCase()
-            .includes(searchQuery.toLowerCase())
-      );
-    }
+    // Search functionality is currently disabled
+    // if (searchQuery) {
+    //   filtered = filtered.filter(
+    //     (memory) =>
+    //       memory.caption?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    //       memory.author.name
+    //         .toLowerCase()
+    //         .includes(searchQuery.toLowerCase()) ||
+    //       memory.originalFileName
+    //         ?.toLowerCase()
+    //         .includes(searchQuery.toLowerCase())
+    //   );
+    // }
 
     if (activeFilter !== 'All') {
       const typeMap = {
@@ -412,7 +415,7 @@ export default function ThemedMemoryWall({
     }
 
     setFilteredMemories(filtered);
-  }, [memories, searchQuery, activeFilter]);
+  }, [memories, activeFilter]);
 
   const handleMemoryClick = useCallback((memory: Memory) => {
     setSelectedMemory(memory);
@@ -524,75 +527,75 @@ export default function ThemedMemoryWall({
     return `data:image/svg+xml;base64,${btoa(svg)}`;
   };
 
-  const getMemoryTypeIcon = (type: string) => {
-    const iconClass = 'w-4 h-4 text-gray-600';
-    switch (type) {
-      case 'image':
-        return (
-          <svg
-            className={iconClass}
-            fill='none'
-            stroke='currentColor'
-            viewBox='0 0 24 24'
-          >
-            <path
-              strokeLinecap='round'
-              strokeLinejoin='round'
-              strokeWidth={2}
-              d='M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'
-            />
-          </svg>
-        );
-      case 'video':
-        return (
-          <svg
-            className={iconClass}
-            fill='none'
-            stroke='currentColor'
-            viewBox='0 0 24 24'
-          >
-            <path
-              strokeLinecap='round'
-              strokeLinejoin='round'
-              strokeWidth={2}
-              d='M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'
-            />
-          </svg>
-        );
-      case 'audio':
-        return (
-          <svg
-            className={iconClass}
-            fill='none'
-            stroke='currentColor'
-            viewBox='0 0 24 24'
-          >
-            <path
-              strokeLinecap='round'
-              strokeLinejoin='round'
-              strokeWidth={2}
-              d='M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z'
-            />
-          </svg>
-        );
-      default:
-        return (
-          <svg
-            className={iconClass}
-            fill='none'
-            stroke='currentColor'
-            viewBox='0 0 24 24'
-          >
-            <path
-              strokeLinecap='round'
-              strokeLinejoin='round'
-              strokeWidth={2}
-              d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
-            />
-          </svg>
-        );
-    }
-  };
+  // const getMemoryTypeIcon = (type: string) => {
+  //   const iconClass = 'w-4 h-4 text-gray-600';
+  //   switch (type) {
+  //     case 'image':
+  //       return (
+  //         <svg
+  //           className={iconClass}
+  //           fill='none'
+  //           stroke='currentColor'
+  //           viewBox='0 0 24 24'
+  //         >
+  //           <path
+  //             strokeLinecap='round'
+  //             strokeLinejoin='round'
+  //             strokeWidth={2}
+  //             d='M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'
+  //           />
+  //         </svg>
+  //       );
+  //     case 'video':
+  //       return (
+  //         <svg
+  //           className={iconClass}
+  //           fill='none'
+  //           stroke='currentColor'
+  //           viewBox='0 0 24 24'
+  //         >
+  //           <path
+  //             strokeLinecap='round'
+  //             strokeLinejoin='round'
+  //             strokeWidth={2}
+  //             d='M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'
+  //           />
+  //         </svg>
+  //       );
+  //     case 'audio':
+  //       return (
+  //         <svg
+  //           className={iconClass}
+  //           fill='none'
+  //           stroke='currentColor'
+  //           viewBox='0 0 24 24'
+  //         >
+  //           <path
+  //             strokeLinecap='round'
+  //             strokeLinejoin='round'
+  //             strokeWidth={2}
+  //             d='M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z'
+  //           />
+  //         </svg>
+  //       );
+  //     default:
+  //       return (
+  //         <svg
+  //           className={iconClass}
+  //           fill='none'
+  //           stroke='currentColor'
+  //           viewBox='0 0 24 24'
+  //         >
+  //           <path
+  //             strokeLinecap='round'
+  //             strokeLinejoin='round'
+  //             strokeWidth={2}
+  //             d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
+  //           />
+  //         </svg>
+  //       );
+  //   }
+  // };
 
   const formatDuration = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
@@ -637,7 +640,7 @@ export default function ThemedMemoryWall({
             errorData.error ||
               `HTTP ${response.status}: Failed to delete memory`
           );
-          (error as any).status = response.status;
+          (error as Error & { status: number }).status = response.status;
           throw error;
         }
 
@@ -706,7 +709,7 @@ export default function ThemedMemoryWall({
 
   // Enhanced handler for comments modal that updates both count and comments data
   const handleCommentsModalCountChange = useCallback(
-    (newCount: number, newComments?: any[]) => {
+    (newCount: number, newComments?: CommentRecord[]) => {
       if (commentsModalOpen) {
         handleCommentsCountChange(commentsModalOpen, newCount);
 
@@ -838,7 +841,7 @@ export default function ThemedMemoryWall({
               errorData.message ||
                 `HTTP ${response.status}: Failed to update memory`
             );
-            (error as any).status = response.status;
+            (error as Error & { status: number }).status = response.status;
             throw error;
           }
 
@@ -1278,7 +1281,7 @@ export default function ThemedMemoryWall({
                 placeholder='Search memories...'
                 className='block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white/90 backdrop-blur-sm shadow-sm text-sm'
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                // onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div> */}
           </div>
@@ -1304,16 +1307,16 @@ export default function ThemedMemoryWall({
                 </svg>
               </div>
               <h3 className='text-xl font-semibold text-gray-800 mb-3'>
-                {searchQuery || activeFilter !== 'All'
+                {activeFilter !== 'All'
                   ? 'No memories found'
                   : 'No memories yet'}
               </h3>
               <p className='text-gray-600 mb-8 leading-relaxed'>
-                {searchQuery || activeFilter !== 'All'
-                  ? "Try adjusting your search or filters to find what you're looking for"
+                {activeFilter !== 'All'
+                  ? "Try adjusting your filters to find what you're looking for"
                   : 'Start building this memory wall by sharing photos, videos, and stories'}
               </p>
-              {!searchQuery && activeFilter === 'All' && (
+              {activeFilter === 'All' && (
                 <Link
                   href={`/memorial/${memorialId}/memories/share`}
                   className='inline-flex items-center px-6 py-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-lg hover:from-orange-600 hover:to-amber-600 transition-all duration-200 shadow-md hover:shadow-lg space-x-2 font-medium'

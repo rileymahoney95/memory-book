@@ -4,7 +4,6 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import {
   Heart,
-  ArrowLeft,
   Camera,
   Video,
   Mic,
@@ -23,8 +22,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import MediaUpload from '@/components/media-upload/media-upload';
-import { MediaType } from '@/lib/s3/types';
 import { useAuthRedirect } from '@/lib/auth-utils-client';
 
 interface MediaFile {
@@ -235,7 +232,7 @@ export default function ThemedSharePage({
           message: 'Please add content to share your memory.',
         });
       }
-    } catch (error) {
+    } catch {
       setUploadStatus({
         type: 'error',
         message: 'Unable to share memory at this time. Please try again.',
@@ -339,36 +336,6 @@ export default function ThemedSharePage({
     (activeTab === 'videos' && videos.length > 0) ||
     (activeTab === 'audio' && audioRecordings.length > 0);
 
-  const handleUploadComplete = (metadata: {
-    key: string;
-    mediaType: MediaType;
-    contentType: string;
-  }) => {
-    const mediaName =
-      metadata.mediaType === 'image'
-        ? 'Photo'
-        : metadata.mediaType === 'video'
-        ? 'Video'
-        : 'File';
-    setUploadStatus({
-      type: 'success',
-      message: `${mediaName} uploaded successfully.`,
-    });
-    setIsSubmitting(false); // Reset submitting state after successful upload
-  };
-
-  const handleError = (error: string) => {
-    setUploadStatus({
-      type: 'error',
-      message: 'Upload failed. Please try again.',
-    });
-    setIsSubmitting(false); // Reset submitting state after upload error
-  };
-
-  const handleUploadStart = () => {
-    // Clear upload status when MediaUpload component starts uploading
-    setUploadStatus({ type: null, message: '' });
-  };
 
   const submitTextMemory = async (content: string) => {
     console.log('submitTextMemory called with content length:', content.length);
@@ -803,7 +770,7 @@ export default function ThemedSharePage({
                     Upload Videos
                   </Label>
                   <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
-                    Share video memories that bring {firstName}'s story to life
+                    Share video memories that bring {firstName}&apos;s story to life
                   </p>
 
                   {/* Contributor Information */}
