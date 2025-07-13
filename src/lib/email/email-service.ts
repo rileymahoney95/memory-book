@@ -14,11 +14,26 @@ class EmailService {
       supportEmail: process.env.SUPPORT_EMAIL || 'help@my-memory-book.com',
     };
 
+    // Validate required AWS credentials
+    const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
+    const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
+
+    if (!accessKeyId || !secretAccessKey) {
+      const missingVars = [];
+      if (!accessKeyId) missingVars.push('AWS_ACCESS_KEY_ID');
+      if (!secretAccessKey) missingVars.push('AWS_SECRET_ACCESS_KEY');
+      
+      throw new Error(
+        `Missing required AWS credentials: ${missingVars.join(', ')}. ` +
+        'These environment variables are required for SES email service.'
+      );
+    }
+
     this.sesClient = new SESClient({
       region: this.config.region,
       credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+        accessKeyId,
+        secretAccessKey,
       },
     });
   }
