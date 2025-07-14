@@ -66,7 +66,7 @@ export function WelcomeTemplate({ name, loginUrl }: WelcomeProps) {
           margin: '0 0 16px 0',
           lineHeight: '1.5'
         }}>
-          Welcome to MemoryBook! Your email has been successfully verified, and we're honored to help you create lasting tributes to your loved ones.
+          Welcome to MemoryBook! Your email has been successfully verified, and we&apos;re honored to help you create lasting tributes to your loved ones.
         </p>
         <p style={{
           fontSize: '16px',
@@ -74,7 +74,7 @@ export function WelcomeTemplate({ name, loginUrl }: WelcomeProps) {
           margin: '0',
           lineHeight: '1.5'
         }}>
-          We understand this may be a difficult time, and we're here to provide you with a beautiful, secure platform to preserve and share precious memories.
+          We understand this may be a difficult time, and we&apos;re here to provide you with a beautiful, secure platform to preserve and share precious memories.
         </p>
       </div>
 
@@ -100,7 +100,7 @@ export function WelcomeTemplate({ name, loginUrl }: WelcomeProps) {
 
       <div style={{
         backgroundColor: '#fefbf3',
-        border: '1px solid fed7aa',
+        border: '1px solid #fed7aa',
         borderRadius: '8px',
         padding: '20px',
         marginBottom: '24px'
@@ -313,14 +313,14 @@ export function WelcomeTemplate({ name, loginUrl }: WelcomeProps) {
           margin: '0 0 16px 0',
           fontWeight: '500'
         }}>
-          We're here to support you every step of the way.
+          We&apos;re here to support you every step of the way.
         </p>
         <p style={{
           fontSize: '14px',
           color: '#6b7280',
           margin: '0'
         }}>
-          If you need any assistance or have questions, please don't hesitate to reach out to our compassionate support team.
+          If you need any assistance or have questions, please don&apos;t hesitate to reach out to our compassionate support team.
         </p>
       </div>
 
@@ -337,7 +337,7 @@ export function WelcomeTemplate({ name, loginUrl }: WelcomeProps) {
           margin: '0',
           lineHeight: '1.4'
         }}>
-          Need help getting started? We're here to support you.<br />
+          Need help getting started? We&apos;re here to support you.<br />
           Contact our team at{' '}
           <a href="mailto:support@memorybook.com" style={{
             color: '#f59e0b',

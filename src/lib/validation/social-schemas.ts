@@ -189,7 +189,7 @@ export function validateContentSafety(content: string): boolean {
 
 // Helper function to extract and validate route parameters
 export async function validateRouteParams<T extends z.ZodSchema>(
-  params: Promise<any>,
+  params: Promise<unknown>,
   schema: T
 ): Promise<z.infer<T>> {
   const resolvedParams = await params;

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
+import Image from 'next/image';
 import {
   Heart,
   Camera,
@@ -256,7 +257,8 @@ export default function ThemedSharePage({
           },
           body: JSON.stringify({
             memorialId,
-            userId: session?.user?.id,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            userId: ((session as any)?.user as { id?: string })?.id,
             filename: fileItem.file.name,
             contentType: fileItem.file.type,
             mediaType,
@@ -404,7 +406,8 @@ export default function ThemedSharePage({
           },
           body: JSON.stringify({
             memorialId,
-            userId: session?.user?.id,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            userId: ((session as any)?.user as { id?: string })?.id,
             filename: audioFile.name,
             contentType: audioFile.type,
             mediaType: 'audio',
@@ -726,9 +729,11 @@ export default function ThemedSharePage({
                           className='overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100'
                         >
                           <div className='relative'>
-                            <img
+                            <Image
                               src={photo.preview || '/placeholder.svg'}
                               alt='Memory photo'
+                              width={400}
+                              height={192}
                               className='w-full h-48 object-cover'
                             />
                             <Button

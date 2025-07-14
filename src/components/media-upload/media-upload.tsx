@@ -68,7 +68,8 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
       );
     }
 
-    if (!session?.user?.id) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (!((session as any)?.user as { id?: string })?.id) {
       return (
         <div className='px-4 py-2 bg-red-100 text-red-600 rounded-lg'>
           Please sign in to upload media
@@ -217,7 +218,8 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
           },
           body: JSON.stringify({
             memorialId,
-            userId: session.user.id,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            userId: ((session as any)?.user as { id?: string })?.id,
             filename: fileToUpload.name,
             contentType: fileToUpload.type,
             mediaType,
@@ -460,5 +462,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
     );
   }
 );
+
+MediaUpload.displayName = 'MediaUpload';
 
 export default MediaUpload;

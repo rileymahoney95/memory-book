@@ -69,7 +69,7 @@ export interface MediaRecord {
   duration?: number;
   thumbnailKey?: string;
   processedKey?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 
   // Access control
   visibility?: 'public' | 'private' | 'family_only'; // Enhanced visibility options

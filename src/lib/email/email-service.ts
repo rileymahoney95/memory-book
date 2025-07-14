@@ -93,8 +93,8 @@ class EmailService {
     } catch (error) {
       logger.error('Failed to send email', {
         error: error instanceof Error ? error.message : 'Unknown error',
-        name: (error as any)?.name,
-        code: (error as any)?.Code || (error as any)?.code,
+        name: (error as { name?: string })?.name,
+        code: (error as { Code?: string; code?: string })?.Code || (error as { Code?: string; code?: string })?.code,
         to: options.to,
         subject: options.subject,
       });
@@ -125,7 +125,7 @@ class EmailService {
     });
   }
 
-  async sendSupportForward(supportData: any): Promise<EmailResult> {
+  async sendSupportForward(supportData: Record<string, unknown>): Promise<EmailResult> {
     logger.info('Sending support forward email', {
       to: this.config.supportEmail,
       from: this.config.fromEmail,
@@ -136,8 +136,8 @@ class EmailService {
     return this.sendEmail({
       to: this.config.supportEmail,
       subject: `Support Request: ${supportData.subject}`,
-      html: supportData.html,
-      replyTo: supportData.email,
+      html: supportData.html as string,
+      replyTo: supportData.email as string,
       // Note: Attachments are not supported with simple SES SendEmailCommand
       // For production, would need to use SendRawEmailCommand with multipart/mixed
     });
@@ -224,7 +224,7 @@ class EmailService {
   // Generic template renderer method for future extensibility
   async sendTemplateEmail(
     templateType: EmailTemplateType,
-    templateData: any,
+    templateData: Record<string, unknown>,
     to: string,
     subject: string
   ): Promise<EmailResult> {
@@ -234,13 +234,13 @@ class EmailService {
       switch (templateType) {
         case 'email-verification':
           html = await renderEmailToHtml(
-            EmailVerificationTemplate(templateData as EmailVerificationData)
+            EmailVerificationTemplate(templateData as unknown as EmailVerificationData)
           );
           break;
 
         case 'welcome':
           html = await renderEmailToHtml(
-            WelcomeTemplate(templateData as WelcomeEmailData)
+            WelcomeTemplate(templateData as unknown as WelcomeEmailData)
           );
           break;
 

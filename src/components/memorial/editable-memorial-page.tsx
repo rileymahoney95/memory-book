@@ -7,8 +7,6 @@ import { EditableSection, EditableField } from './editable-section';
 import { EditablePhotoSection } from './editable-photo-section';
 import { formatDate, formatDateTime } from '@/lib/utils/date-formatter';
 import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
-import Link from 'next/link';
-import Image from 'next/image';
 
 interface EditableMemorialPageProps {
   memorial: MemorialRecord;
@@ -41,7 +39,6 @@ interface TempData {
 
 export function EditableMemorialPage({
   memorial,
-  recentMedia,
   isOwner,
 }: EditableMemorialPageProps) {
   const [editingSections, setEditingSections] = useState<Set<EditableSection>>(
@@ -121,7 +118,7 @@ export function EditableMemorialPage({
 
   const saveSection = async (section: EditableSection) => {
     try {
-      let updateData: Partial<MemorialRecord> = {};
+      const updateData: Partial<MemorialRecord> = {};
 
       switch (section) {
         case 'about':
@@ -191,8 +188,8 @@ export function EditableMemorialPage({
   };
 
   // Helper function to filter out empty strings and undefined values
-  const filterEmptyValues = (obj: Record<string, any>): Record<string, any> => {
-    const filtered: Record<string, any> = {};
+  const filterEmptyValues = (obj: Record<string, unknown>): Record<string, unknown> => {
+    const filtered: Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(obj)) {
       if (value !== undefined && value !== null && value !== '') {
@@ -249,7 +246,7 @@ export function EditableMemorialPage({
     newUrl: string
   ) => {
     try {
-      let updateData: Partial<MemorialRecord> = {};
+      const updateData: Partial<MemorialRecord> = {};
 
       if (photoType === 'cover') {
         updateData.coverPhotos = [newUrl];

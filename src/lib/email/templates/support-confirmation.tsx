@@ -34,7 +34,7 @@ export function SupportConfirmationTemplate({
         </h2>
 
         <p style={{ marginBottom: '16px' }}>
-          We've received your support request and wanted to confirm that we got
+          We&apos;ve received your support request and wanted to confirm that we got
           your message. Our team will review your request and respond as soon as
           possible.
         </p>
@@ -96,7 +96,7 @@ export function SupportConfirmationTemplate({
             Our support team will review your request
           </li>
           <li style={{ marginBottom: '8px' }}>
-            You'll receive a response as soon as possible.  
+            You&apos;ll receive a response as soon as possible.  
           </li>
           <li style={{ marginBottom: '8px' }}>
             All communication will reference your ticket ID:{' '}
@@ -120,13 +120,13 @@ export function SupportConfirmationTemplate({
             }}
           >
             <strong>Need urgent assistance?</strong> If this is a critical issue
-            affecting your memorial, please reply to this email with "URGENT" in
+            affecting your memorial, please reply to this email with &quot;URGENT&quot; in
             the subject line.
           </p>
         </div>
 
         <p style={{ color: '#6b7280', fontSize: '14px' }}>
-          Thank you for using MemoryBook to honor your loved ones. We're here to
+          Thank you for using MemoryBook to honor your loved ones. We&apos;re here to
           help make your memorial experience as meaningful as possible.
         </p>
       </div>

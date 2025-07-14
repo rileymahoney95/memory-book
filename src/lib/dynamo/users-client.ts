@@ -106,7 +106,7 @@ export class DynamoUsersClient extends BaseDynamoClient {
   ): Promise<void> {
     // Filter out undefined values
     const filteredUpdates = Object.fromEntries(
-      Object.entries(updates).filter(([_, value]) => value !== undefined)
+      Object.entries(updates).filter(([, value]) => value !== undefined)
     );
 
     if (Object.keys(filteredUpdates).length === 0) {
@@ -181,7 +181,6 @@ export class DynamoUsersClient extends BaseDynamoClient {
   }
 
   async incrementLoginAttempts(userId: string): Promise<void> {
-    const now = new Date().toISOString();
     const lockoutDuration = 15 * 60 * 1000; // 15 minutes
     const lockoutUntil = new Date(Date.now() + lockoutDuration).toISOString();
 

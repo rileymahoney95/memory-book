@@ -155,7 +155,7 @@ export type AuthResponse = z.infer<typeof authResponseSchema>;
 export const parseAuthRequest = async <T>(
   request: Request,
   schema: z.ZodSchema<T>
-): Promise<{ success: true; data: T } | { success: false; error: any }> => {
+): Promise<{ success: true; data: T } | { success: false; error: ReturnType<typeof handleAuthValidationError> }> => {
   try {
     const body = await request.json();
     const data = schema.parse(body);
@@ -170,6 +170,9 @@ export const parseAuthRequest = async <T>(
         success: false,
         error: 'invalid_json',
         message: 'Invalid request format',
+        details: {
+          errors: []
+        },
         timestamp: new Date().toISOString(),
       },
     };
@@ -183,7 +186,7 @@ export const validateUrlParams = {
     try {
       tokenSchema.parse(token);
       return { isValid: true };
-    } catch (error) {
+    } catch {
       return { isValid: false, error: 'Invalid token format' };
     }
   },

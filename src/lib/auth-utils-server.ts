@@ -1,6 +1,6 @@
-import { getServerSession } from 'next-auth';
-import { authOptions } from './auth';
+import { getServerSession } from 'next-auth/next';
 import { Session } from 'next-auth';
+import { authOptions } from './auth';
 
 /**
  * Standardized server-side session validation

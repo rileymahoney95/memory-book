@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { Upload, Camera, X } from 'lucide-react';
+import { Upload, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
@@ -217,17 +217,6 @@ export default function MemorialPhotoUpload({
     }
   };
 
-  const handleRemovePhoto = () => {
-    // Clean up blob URL if it exists
-    if (previewUrl && previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(previewUrl);
-    }
-    
-    setPreviewUrl(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
 
   const photoType = isMainPhoto
     ? 'Main Photo'

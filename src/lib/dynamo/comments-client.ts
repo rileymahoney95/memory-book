@@ -3,7 +3,6 @@ import {
   GetCommand,
   PutCommand,
   UpdateCommand,
-  ScanCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { BaseDynamoClient } from './dynamo-client';
 import {

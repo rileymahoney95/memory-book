@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession, Session } from 'next-auth';
+import { getServerSession } from 'next-auth/next';
+import { Session } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import {
-  logApiRequest,
-  logApiResponse,
   logError,
-  logSecurityEvent,
 } from '@/lib/logger';
 
 export async function POST(request: NextRequest) {

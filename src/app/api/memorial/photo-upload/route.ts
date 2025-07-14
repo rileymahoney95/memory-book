@@ -11,7 +11,6 @@ import {
 } from '@/lib/validation/memorial-schemas';
 import {
   memorialLogger,
-  mediaLogger,
   logApiRequest,
   logApiResponse,
   logError,

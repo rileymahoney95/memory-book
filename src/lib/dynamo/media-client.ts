@@ -12,6 +12,8 @@ import {
   GetMediaWithSocialParams,
   GetMediaWithSocialResult,
 } from './types/media-with-social';
+import { CommentRecord } from './types/comment.record';
+import { LikeRecord } from './types/like.record';
 import { DynamoCommentsClient } from './comments-client';
 import { DynamoLikesClient } from './likes-client';
 import { 
@@ -19,8 +21,7 @@ import {
   needsMigration, 
   sanitizeLegacyRecord,
   validateMigratedRecord,
-  CURRENT_MEDIA_SCHEMA_VERSION,
-  createLegacyEditHistoryEntry
+  CURRENT_MEDIA_SCHEMA_VERSION
 } from './media-migration-utils';
 
 // Interface for media update operations (updated to match validation schema)
@@ -104,7 +105,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
   async getMediaByMemorial(
     memorialId: string,
     limit = 20,
-    lastEvaluatedKey?: any
+    lastEvaluatedKey?: Record<string, unknown>
   ) {
     const response = await this.client.send(
       new QueryCommand({
@@ -148,7 +149,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
       'updatedAt = :updatedAt',
       '#version = #version + :incr',
     ];
-    const expressionValues: Record<string, any> = {
+    const expressionValues: Record<string, unknown> = {
       ':status': status,
       ':updatedAt': new Date().toISOString(),
       ':incr': 1,
@@ -375,7 +376,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
     try {
       // First, get the basic media records
       let mediaRecords: MediaRecord[];
-      let finalLastEvaluatedKey: any;
+      let finalLastEvaluatedKey: Record<string, unknown> | undefined;
 
       if (mediaIds && mediaIds.length > 0) {
         // Get specific media items
@@ -391,7 +392,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
         const mediaResult = await this.getMediaByMemorial(
           memorialId,
           limit,
-          lastEvaluatedKey
+          lastEvaluatedKey ? JSON.parse(lastEvaluatedKey) : undefined
         );
         mediaRecords = mediaResult.items;
         finalLastEvaluatedKey = mediaResult.lastKey;
@@ -400,7 +401,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
       if (mediaRecords.length === 0) {
         return {
           media: [],
-          lastEvaluatedKey: finalLastEvaluatedKey,
+          lastEvaluatedKey: finalLastEvaluatedKey ? JSON.stringify(finalLastEvaluatedKey) : undefined,
           totalCount: 0,
         };
       }
@@ -408,7 +409,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
       // Prepare parallel queries for social data
       const socialDataPromises = mediaRecords.map(
         async (media): Promise<MediaRecordWithSocial> => {
-          const socialPromises: Promise<any>[] = [
+          const socialPromises: Promise<unknown>[] = [
             // Get likes count
             this.likesClient.getLikesCount({
               memorialId: media.memorialId,
@@ -460,21 +461,21 @@ export class DynamoMediaClient extends BaseDynamoClient {
             boolean
           ];
           const recentComments = includeRecentComments
-            ? (results[3] as any[])
+            ? (results[3] as unknown[])
             : undefined;
           const recentLikes = includeRecentLikes
-            ? (results[includeRecentComments ? 4 : 3] as any[])
+            ? (results[includeRecentComments ? 4 : 3] as unknown[])
             : undefined;
 
           // Calculate last social activity timestamp
           let lastSocialActivityAt: string | undefined;
           const timestamps: string[] = [];
 
-          if (recentComments && recentComments.length > 0) {
-            timestamps.push(recentComments[0].createdAt);
+          if (recentComments && (recentComments as CommentRecord[]).length > 0) {
+            timestamps.push((recentComments as CommentRecord[])[0].createdAt);
           }
-          if (recentLikes && recentLikes.length > 0) {
-            timestamps.push(recentLikes[0].createdAt);
+          if (recentLikes && (recentLikes as LikeRecord[]).length > 0) {
+            timestamps.push((recentLikes as LikeRecord[])[0].createdAt);
           }
 
           if (timestamps.length > 0) {
@@ -492,8 +493,8 @@ export class DynamoMediaClient extends BaseDynamoClient {
             likesCount,
             commentsCount,
             userHasLiked,
-            ...(recentComments && { recentComments }),
-            ...(recentLikes && { recentLikes }),
+            ...(recentComments && { recentComments: recentComments as CommentRecord[] }),
+            ...(recentLikes && { recentLikes: recentLikes as LikeRecord[] }),
             ...(lastSocialActivityAt && { lastSocialActivityAt }),
             socialEngagementScore,
           };
@@ -501,7 +502,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
       );
 
       // Execute all social data queries in parallel
-      let mediaWithSocial = await Promise.all(socialDataPromises);
+      const mediaWithSocial = await Promise.all(socialDataPromises);
 
       // Apply sorting if requested
       if (
@@ -550,7 +551,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
 
       return {
         media: mediaWithSocial,
-        lastEvaluatedKey: finalLastEvaluatedKey,
+        lastEvaluatedKey: finalLastEvaluatedKey ? JSON.stringify(finalLastEvaluatedKey) : undefined,
         totalCount: mediaWithSocial.length,
         socialSummary,
       };
@@ -586,7 +587,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
       // Track changes for edit history
       Object.entries(updateData).forEach(([field, newValue]) => {
         if (newValue !== undefined) {
-          const oldValue = (currentRecord as any)[field];
+          const oldValue = (currentRecord as unknown as Record<string, unknown>)[field];
           if (oldValue !== newValue) {
             editHistoryEntries.push({
               editedAt: now,
@@ -604,7 +605,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
       // Build dynamic update expression
       const updateExpressions: string[] = [];
       const expressionAttributeNames: Record<string, string> = {};
-      const expressionAttributeValues: Record<string, any> = {};
+      const expressionAttributeValues: Record<string, unknown> = {};
 
       // Update provided fields
       if (updateData.caption !== undefined) {
@@ -797,7 +798,6 @@ export class DynamoMediaClient extends BaseDynamoClient {
     uuid: string,
     newContent: string,
     updatedBy: string,
-    changeReason?: string
   ): Promise<MediaRecord> {
     try {
       // Validate content length (50K character limit)
@@ -970,7 +970,7 @@ export class DynamoMediaClient extends BaseDynamoClient {
       console.error('Error details:', {
         errorName: error instanceof Error ? error.name : 'Unknown',
         errorMessage: error instanceof Error ? error.message : String(error),
-        errorCode: (error as any)?.code || 'Unknown',
+        errorCode: (error as { code?: string })?.code || 'Unknown',
         tableName: this.tableName,
         recordData: {
           memorialId: data.memorialId,

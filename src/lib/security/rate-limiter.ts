@@ -176,7 +176,7 @@ if (typeof setInterval !== 'undefined') {
 export async function checkRateLimit(
   identifier: string,
   limitType: keyof typeof RATE_LIMITS,
-  context?: Record<string, any>
+  context?: Record<string, unknown>
 ): Promise<RateLimitResult> {
   try {
     const rateLimiter = rateLimiters[limitType];
@@ -473,7 +473,7 @@ export async function clearRateLimit(
   }
 }
 
-export default {
+const rateLimiter = {
   checkRateLimit,
   getRateLimitIdentifier,
   withRateLimit,
@@ -482,3 +482,5 @@ export default {
   getRateLimitStats,
   clearRateLimit,
 };
+
+export default rateLimiter;

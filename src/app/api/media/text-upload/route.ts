@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuthentication } from '@/lib/auth-utils-server';
-import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import { checkMemorialAccess } from '@/lib/permissions/memorial-access';
 import { z } from 'zod';
@@ -45,7 +44,6 @@ export async function POST(request: NextRequest) {
     });
 
     // Initialize clients
-    const memorialsClient = new DynamoMemorialsClient();
     const mediaClient = new DynamoMediaClient();
 
     // Verify memorial exists and user has contributor access

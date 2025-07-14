@@ -15,7 +15,6 @@ import {
   type CommentRouteParams,
 } from '@/lib/validation/social-schemas';
 import {
-  checkMemorialAccess,
   checkCommentPermissions,
   checkRateLimit,
   validateMediaAccess,

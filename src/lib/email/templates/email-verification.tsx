@@ -46,7 +46,7 @@ export function EmailVerificationTemplate({
           color: '#6b7280',
           margin: '0'
         }}>
-          Almost there! Let's verify your email to secure your memorial account.
+          Almost there! Let&apos;s verify your email to secure your memorial account.
         </p>
       </div>
 
@@ -71,7 +71,7 @@ export function EmailVerificationTemplate({
           margin: '0 0 16px 0',
           lineHeight: '1.5'
         }}>
-          Thank you for creating your MemoryBook account. We're honored to help you preserve and share precious memories of your loved ones.
+          Thank you for creating your MemoryBook account. We&apos;re honored to help you preserve and share precious memories of your loved ones.
         </p>
         <p style={{
           fontSize: '16px',
@@ -124,7 +124,7 @@ export function EmailVerificationTemplate({
           margin: '0 0 8px 0',
           lineHeight: '1.4'
         }}>
-          If the button doesn't work, copy and paste this link into your browser:
+          If the button doesn&apos;t work, copy and paste this link into your browser:
         </p>
         <p style={{
           fontSize: '12px',
@@ -163,7 +163,7 @@ export function EmailVerificationTemplate({
           margin: '0',
           lineHeight: '1.4'
         }}>
-          This verification link will expire in {expiresIn}. After that, you'll need to request a new verification email.
+          This verification link will expire in {expiresIn}. After that, you&apos;ll need to request a new verification email.
         </p>
       </div>
 
@@ -173,7 +173,7 @@ export function EmailVerificationTemplate({
           color: '#6b7280',
           margin: '0 0 16px 0'
         }}>
-          Once verified, you'll be able to:
+          Once verified, you&apos;ll be able to:
         </p>
         <div style={{
           display: 'inline-block',
@@ -230,7 +230,7 @@ export function EmailVerificationTemplate({
           color: '#6b7280',
           margin: '0 0 8px 0'
         }}>
-          Didn't create this account?
+          Didn&apos;t create this account?
         </p>
         <p style={{
           fontSize: '14px',
@@ -254,7 +254,7 @@ export function EmailVerificationTemplate({
           margin: '0',
           lineHeight: '1.4'
         }}>
-          Need help? We're here for you during this difficult time.<br />
+          Need help? We&apos;re here for you during this difficult time.<br />
           Contact our support team at{' '}
           <a href="mailto:support@memorybook.com" style={{
             color: '#f59e0b',

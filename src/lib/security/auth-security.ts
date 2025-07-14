@@ -1,5 +1,5 @@
 import { Session } from 'next-auth';
-import { logSecurityEvent, logError, createLogger } from '@/lib/logger';
+import { logSecurityEvent, createLogger } from '@/lib/logger';
 import { recordSecurityMetric } from './monitoring';
 
 // Enhanced authentication security configuration

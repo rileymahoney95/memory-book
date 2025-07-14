@@ -25,7 +25,7 @@ interface LogEntry {
   module?: string;
   action?: string;
   message: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
 }
 
 /**
@@ -38,7 +38,7 @@ class EdgeLogger {
     this.module = context?.module;
   }
 
-  private log(level: keyof LogLevel, message: string, data?: Record<string, any>): void {
+  private log(level: keyof LogLevel, message: string, data?: Record<string, unknown>): void {
     if (LOG_LEVELS[level] < CURRENT_LOG_LEVEL) {
       return;
     }
@@ -90,7 +90,7 @@ class EdgeLogger {
     }
   }
 
-  debug(data: Record<string, any> | string, message?: string): void {
+  debug(data: Record<string, unknown> | string, message?: string): void {
     if (typeof data === 'string') {
       this.log('DEBUG', data);
     } else {
@@ -98,7 +98,7 @@ class EdgeLogger {
     }
   }
 
-  info(data: Record<string, any> | string, message?: string): void {
+  info(data: Record<string, unknown> | string, message?: string): void {
     if (typeof data === 'string') {
       this.log('INFO', data);
     } else {
@@ -106,7 +106,7 @@ class EdgeLogger {
     }
   }
 
-  warn(data: Record<string, any> | string, message?: string): void {
+  warn(data: Record<string, unknown> | string, message?: string): void {
     if (typeof data === 'string') {
       this.log('WARN', data);
     } else {
@@ -114,7 +114,7 @@ class EdgeLogger {
     }
   }
 
-  error(data: Record<string, any> | string, message?: string): void {
+  error(data: Record<string, unknown> | string, message?: string): void {
     if (typeof data === 'string') {
       this.log('ERROR', data);
     } else {
@@ -122,8 +122,8 @@ class EdgeLogger {
     }
   }
 
-  child(context: Record<string, any>): EdgeLogger {
-    const childModule = context.module || this.module;
+  child(context: Record<string, unknown>): EdgeLogger {
+    const childModule = (context.module as string) || this.module;
     return new EdgeLogger({ module: childModule });
   }
 }
@@ -141,7 +141,7 @@ export const edgeMiddlewareLogger = createEdgeLogger({ module: 'middleware' });
 // Security event logging compatible with edge runtime
 export const logEdgeSecurityEvent = (
   event: string,
-  details: Record<string, any>
+  details: Record<string, unknown>
 ) => {
   edgeSecurityLogger.warn({
     action: 'security_event',
@@ -152,7 +152,7 @@ export const logEdgeSecurityEvent = (
 };
 
 // Error logging compatible with edge runtime
-export const logEdgeError = (error: Error | string, context?: Record<string, any>) => {
+export const logEdgeError = (error: Error | string, context?: Record<string, unknown>) => {
   const errorData = {
     error: typeof error === 'string' ? error : error.message,
     stack: typeof error === 'object' && error.stack ? error.stack : undefined,

@@ -79,7 +79,7 @@ export interface MediaWithSocialData {
   duration?: number;
   thumbnailKey?: string;
   processedKey?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   deletedAt?: string;
   
   // Social data additions
@@ -187,5 +187,5 @@ export interface SocialError {
   code: 'COMMENT_TOO_LONG' | 'COMMENT_NOT_FOUND' | 'LIKE_ALREADY_EXISTS' | 'UNAUTHORIZED' | 'INVALID_USER' | 'MEMORIAL_NOT_FOUND' | 'MEDIA_NOT_FOUND';
   message: string;
   field?: string;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
 }

@@ -84,7 +84,7 @@ export function createLegacyEditHistoryEntry(
     editedBy: record.lastEditedBy ?? record.uploadedByUserId,
     field: fieldName,
     oldValue: undefined, // We don't have historical data
-    newValue: (record as any)[fieldName]?.toString(),
+    newValue: (record as unknown as Record<string, unknown>)[fieldName]?.toString(),
   };
 }
 

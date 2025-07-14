@@ -96,7 +96,7 @@ function VerificationErrorContent() {
       } else {
         setResendMessage(data.message || 'Failed to resend verification email. Please try again.');
       }
-    } catch (error) {
+    } catch {
       setResendMessage('An error occurred while resending the verification email. Please try again.');
     } finally {
       setIsResending(false);

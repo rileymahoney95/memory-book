@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { 
   withEdgeRateLimit, 
-  getEdgeRateLimitIdentifier,
+  // getEdgeRateLimitIdentifier,
   getEdgeRateLimitType 
 } from '@/lib/security/edge-rate-limiter';
 import { logEdgeSecurityEvent, logEdgeError } from '@/lib/security/edge-logger';
@@ -10,8 +10,8 @@ import { logEdgeSecurityEvent, logEdgeError } from '@/lib/security/edge-logger';
 const SECURITY_CONFIG = {
   // Content Security Policy
   csp: {
-    development: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
-    production: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
+    development: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https: https://api.stripe.com; frame-src 'self' https: https://checkout.stripe.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
+    production: "default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https: https://api.stripe.com; frame-src 'self' https: https://checkout.stripe.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
   },
   
   // Allowed origins for CORS
@@ -270,7 +270,6 @@ export async function middleware(request: NextRequest) {
     // Apply rate limiting to API routes
     if (pathname.startsWith('/api/')) {
       const rateLimitType = getEdgeRateLimitType(pathname);
-      const identifier = getEdgeRateLimitIdentifier(request);
       
       return await withEdgeRateLimit(rateLimitType, {
         skipCondition: (req) => {

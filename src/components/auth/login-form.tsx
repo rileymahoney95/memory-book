@@ -119,7 +119,7 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
           general: 'An unexpected error occurred. Please try again.',
         });
       }
-    } catch (error) {
+    } catch {
       setErrors({
         general: 'Network error. Please check your connection and try again.',
       });
@@ -170,7 +170,7 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
           );
         }
       }
-    } catch (error) {
+    } catch {
       setVerificationMessage(
         'Failed to send verification email. Please try again.'
       );
@@ -185,7 +185,7 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
       await signIn('google', {
         callbackUrl,
       });
-    } catch (error) {
+    } catch {
       setErrors({ general: 'Google sign-in failed. Please try again.' });
       setIsSubmittingOAuth(false);
     }
@@ -263,7 +263,7 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
                   Email verification required
                 </p>
                 <p className='text-sm text-blue-700'>
-                  If your account exists but isn't verified, you'll need to
+                  If your account exists but isn&apos;t verified, you&apos;ll need to
                   verify your email address before signing in.
                 </p>
                 <button
@@ -394,7 +394,7 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
         {/* Registration Link */}
         <div className='text-center pt-4'>
           <p className='text-sm text-gray-600'>
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <Link
               href='/auth/signup'
               className='font-medium text-amber-600 hover:text-amber-700'

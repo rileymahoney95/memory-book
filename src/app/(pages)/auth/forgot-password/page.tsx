@@ -1,4 +1,4 @@
-import { getServerSession } from 'next-auth';
+import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -18,7 +18,7 @@ export default async function ForgotPassword({
   // Check if user is already signed in
   const session = await getServerSession(authOptions);
   if (session?.user) {
-    redirect(callbackUrl);
+    redirect(callbackUrl as string);
   }
 
   return (

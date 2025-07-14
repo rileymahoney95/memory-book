@@ -78,7 +78,7 @@ const logger = pino({
 });
 
 // Helper function to create child loggers with context
-export const createLogger = (context: Record<string, any>) => {
+export const createLogger = (context: Record<string, unknown>) => {
   return logger.child(context);
 };
 
@@ -124,7 +124,7 @@ export const logApiResponse = (
   );
 };
 
-export const logError = (error: Error, context?: Record<string, any>) => {
+export const logError = (error: Error, context?: Record<string, unknown>) => {
   logger.error(
     {
       err: error,
@@ -136,7 +136,7 @@ export const logError = (error: Error, context?: Record<string, any>) => {
 
 export const logSecurityEvent = (
   event: string,
-  details: Record<string, any>
+  details: Record<string, unknown>
 ) => {
   logger.warn(
     {
@@ -151,7 +151,7 @@ export const logSecurityEvent = (
   // Feed into anomaly detection system
   // Import is done dynamically to avoid circular dependency
   import('./security/anomaly-detection').then(({ trackSecurityEvent }) => {
-    const identifier = details.userId || details.ip || details.identifier || 'unknown';
+    const identifier = (details.userId || details.ip || details.identifier || 'unknown') as string;
     trackSecurityEvent(event, identifier, details);
   }).catch(err => {
     logger.error({ err }, 'Failed to track security event for anomaly detection');

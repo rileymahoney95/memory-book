@@ -110,7 +110,7 @@ const edgeStore = new EdgeMemoryStore();
 export async function checkEdgeRateLimit(
   identifier: string,
   limitType: keyof typeof EDGE_RATE_LIMITS,
-  context?: Record<string, any>
+  context?: Record<string, unknown>
 ): Promise<EdgeRateLimitResult> {
   try {
     const result = await edgeStore.check(identifier, limitType);
@@ -279,10 +279,12 @@ export function cleanupEdgeRateLimit(): void {
   }
 }
 
-export default {
+const edgeRateLimiter = {
   checkEdgeRateLimit,
   getEdgeRateLimitIdentifier,
   withEdgeRateLimit,
   getEdgeRateLimitType,
   cleanupEdgeRateLimit,
 };
+
+export default edgeRateLimiter;

@@ -1,4 +1,4 @@
-import { NextAuthOptions } from 'next-auth';
+// NextAuth types - using any for callback parameters due to NextAuth's flexible typing
 import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { DynamoUsersClient } from './dynamo/users-client';
@@ -7,7 +7,6 @@ import {
   verifyPassword,
   validateEmailFormat,
   sanitizeEmail,
-  getErrorMessage,
   checkAccountSecurity,
 } from './auth/password-utils';
 
@@ -32,8 +31,8 @@ function validateEnvironmentVariables() {
   }
 
   const missingVars = Object.entries(requiredVars)
-    .filter(([_, value]) => !value)
-    .map(([key, _]) => key);
+    .filter(([, value]) => !value)
+    .map(([key]) => key);
 
   if (missingVars.length > 0) {
     authLogger.fatal(
@@ -125,7 +124,7 @@ async function createOrGetUser(
   }
 }
 
-export const authOptions: NextAuthOptions = {
+export const authOptions = {
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -322,7 +321,7 @@ export const authOptions: NextAuthOptions = {
 
   // Enhanced session configuration for security
   session: {
-    strategy: 'jwt',
+    strategy: 'jwt' as const,
     maxAge: 30 * 24 * 60 * 60, // 30 days
     updateAge: 24 * 60 * 60, // 24 hours
   },
@@ -373,7 +372,8 @@ export const authOptions: NextAuthOptions = {
   },
 
   callbacks: {
-    async signIn({ user, account, profile }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async signIn({ user, account }: any) {
       try {
         // Handle credentials provider differently (user already authenticated in authorize)
         if (account?.provider === 'credentials') {
@@ -420,10 +420,10 @@ export const authOptions: NextAuthOptions = {
 
         // Create or get user and store userId for session
         const userId = await createOrGetUser(
-          user.email,
-          user.name,
-          account.providerAccountId,
-          account.provider || 'unknown'
+          user.email as string,
+          user.name as string,
+          account.providerAccountId as string,
+          account.provider as string || 'unknown'
         );
 
         // Store userId in user object for session callback
@@ -447,7 +447,8 @@ export const authOptions: NextAuthOptions = {
       }
     },
 
-    async session({ session, token }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async session({ session, token }: any) {
       try {
         // Add userId to session from token
         if (token.sub) {
@@ -480,12 +481,13 @@ export const authOptions: NextAuthOptions = {
       }
     },
 
-    async jwt({ token, user, account }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async jwt({ token, user, account }: any) {
       try {
         // Store additional information in token when user signs in
         if (user?.id) {
           token.sub = user.id;
-          token.emailVerified = (user as any).emailVerified ?? true; // Default to true for OAuth providers
+          token.emailVerified = (user as { emailVerified?: boolean }).emailVerified ?? true; // Default to true for OAuth providers
           token.provider = account?.provider || token.provider;
         }
 
@@ -507,7 +509,8 @@ export const authOptions: NextAuthOptions = {
   },
 
   events: {
-    async signIn({ user, account, profile, isNewUser }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async signIn({ user, account, isNewUser }: any) {
       authLogger.info(
         {
           action: 'user_signin_event',
@@ -519,7 +522,8 @@ export const authOptions: NextAuthOptions = {
       );
     },
 
-    async signOut({ token }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async signOut({ token }: any) {
       authLogger.info(
         {
           action: 'user_signout_event',
@@ -529,7 +533,8 @@ export const authOptions: NextAuthOptions = {
       );
     },
 
-    async createUser({ user }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async createUser({ user }: any) {
       authLogger.info(
         {
           action: 'user_creation_event',
@@ -539,7 +544,8 @@ export const authOptions: NextAuthOptions = {
       );
     },
 
-    async updateUser({ user }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async updateUser({ user }: any) {
       authLogger.info(
         {
           action: 'user_update_event',
@@ -549,7 +555,8 @@ export const authOptions: NextAuthOptions = {
       );
     },
 
-    async linkAccount({ user, account }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async linkAccount({ user, account }: any) {
       authLogger.info(
         {
           action: 'account_linked_event',
@@ -570,14 +577,14 @@ export const authOptions: NextAuthOptions = {
   debug: process.env.NODE_ENV === 'development',
 
   logger: {
-    error: (code: any, metadata?: any) => {
+    error: (code: unknown, metadata?: unknown) => {
       logError(new Error(`NextAuth Error: ${code}`), {
         action: 'nextauth_error',
         code,
         metadata,
       });
     },
-    warn: (code: any) => {
+    warn: (code: unknown) => {
       authLogger.warn(
         {
           action: 'nextauth_warning',
@@ -586,7 +593,7 @@ export const authOptions: NextAuthOptions = {
         `NextAuth Warning: ${code}`
       );
     },
-    debug: (code: any, metadata?: any) => {
+    debug: (code: unknown, metadata?: unknown) => {
       // Only log debug in development
       if (process.env.NODE_ENV === 'development') {
         authLogger.debug(

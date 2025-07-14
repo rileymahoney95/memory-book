@@ -6,6 +6,7 @@ import { CommentRecord } from '@/lib/dynamo/types/comment.record';
 import { LikeRecord } from '@/lib/dynamo/types/like.record';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { useRouter } from 'next/navigation';
@@ -247,7 +248,6 @@ export default function ThemedMemoryWall({
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<
     'All' | 'Photos' | 'Videos' | 'Stories' | 'Audio'
   >('All');
@@ -689,7 +689,7 @@ export default function ThemedMemoryWall({
         return newSet;
       });
     }
-  }, [memoryToDelete, memorialId, closeDeleteDialog]);
+  }, [memoryToDelete, memorialId, closeDeleteDialog, toast]);
 
   // Stable callback handler for likes to prevent infinite loops
   const handleLikeCountChange = useCallback(
@@ -957,10 +957,11 @@ export default function ThemedMemoryWall({
         >
           {memory.type === 'image' || memory.type === 'video' ? (
             <>
-              <img
+              <Image
                 src={getThumbnailSource(memory)}
                 alt={memory.caption || memory.originalFileName || 'Memory'}
-                className='w-full h-full object-cover'
+                fill
+                className='object-cover'
                 onError={(e) => {
                   const img = e.target as HTMLImageElement;
                   img.src = getPlaceholderDataUrl();
@@ -1459,13 +1460,15 @@ export default function ThemedMemoryWall({
                 <div className='h-full flex items-center justify-center'>
                   {selectedMemory.type === 'image' ? (
                     <div className='relative w-full max-h-[80vh]'>
-                      <img
+                      <Image
                         src={getMediaSource(selectedMemory, true)}
                         alt={
                           selectedMemory.caption ||
                           selectedMemory.originalFileName ||
                           'Memory image'
                         }
+                        width={800}
+                        height={600}
                         className='mx-auto max-h-[80vh] object-contain rounded-lg shadow-2xl'
                         onError={(e) => {
                           const img = e.target as HTMLImageElement;

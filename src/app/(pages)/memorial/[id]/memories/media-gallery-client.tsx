@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { createPortal } from 'react-dom';
 import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
+import Image from 'next/image';
 
 interface MediaGalleryClientProps {
   initialItems: MediaRecord[];
@@ -42,7 +43,7 @@ export default function MediaGalleryClient({
     document.body.style.overflow = 'auto';
   };
 
-  const navigateMedia = (direction: 'prev' | 'next') => {
+  const navigateMedia = useCallback((direction: 'prev' | 'next') => {
     if (!selectedMedia) return;
 
     const currentIndex = items.findIndex(
@@ -58,10 +59,10 @@ export default function MediaGalleryClient({
     }
 
     setSelectedMedia(items[newIndex]);
-  };
+  }, [selectedMedia, items]);
 
   // Fetch more items
-  const fetchMoreItems = async () => {
+  const fetchMoreItems = useCallback(async () => {
     if (loading || !hasMore) return;
 
     setLoading(true);
@@ -91,7 +92,7 @@ export default function MediaGalleryClient({
     } finally {
       setLoading(false);
     }
-  };
+  }, [loading, hasMore, memorialId, lastKey, items]);
 
   // Setup intersection observer for infinite scrolling
   useEffect(() => {
@@ -114,7 +115,7 @@ export default function MediaGalleryClient({
         observer.current.disconnect();
       }
     };
-  }, [loading, hasMore, lastItemRef.current]);
+  }, [loading, hasMore, fetchMoreItems]);
 
   // Handle keyboard navigation
   useEffect(() => {
@@ -134,7 +135,7 @@ export default function MediaGalleryClient({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isModalOpen, selectedMedia]);
+  }, [isModalOpen, navigateMedia]);
 
   // Using imported CloudFront utility
 
@@ -215,10 +216,11 @@ export default function MediaGalleryClient({
               onClick={() => handleMediaClick(item)}
             >
               <div className='w-full h-full bg-gray-100'>
-                <img
+                <Image
                   src={getThumbnailSource(item)}
                   alt={item.caption || item.originalFileName || 'Media'}
-                  className='w-full h-full object-cover'
+                  fill
+                  className='object-cover'
                   onError={(e) => {
                     // Replace broken image with inline SVG placeholder
                     const img = e.target as HTMLImageElement;
@@ -391,9 +393,11 @@ export default function MediaGalleryClient({
               <div className='h-full flex items-center justify-center'>
                 {selectedMedia?.mediaType === 'image' ? (
                   <div className='relative w-full max-h-[80vh]'>
-                    <img
+                    <Image
                       src={getMediaSource(selectedMedia, true)}
                       alt={selectedMedia.originalFileName || 'Memory image'}
+                      width={800}
+                      height={600}
                       className='mx-auto max-h-[80vh] object-contain'
                       onError={(e) => {
                         // Replace broken image with inline SVG placeholder
