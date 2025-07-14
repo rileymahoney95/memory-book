@@ -300,8 +300,6 @@ export function clearAllTextContentCache() {
 // Helper to clear cache for a specific memory and trigger refresh for all active hooks
 export function invalidateTextContentCache(memorialId: string, uuid: string) {
   const cacheKey = `${memorialId}-${uuid}`;
-  const hadCachedData = textContentCache.has(cacheKey);
-  const cachedContent = textContentCache.get(cacheKey);
 
   textContentCache.delete(cacheKey);
 

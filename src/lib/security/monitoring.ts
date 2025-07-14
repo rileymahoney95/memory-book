@@ -1,4 +1,4 @@
-import { logSecurityEvent, logError, createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/logger';
 
 // Security monitoring configuration
 const MONITORING_CONFIG = {
@@ -32,7 +32,7 @@ export interface SecurityMetrics {
   eventType: string;
   severity: 'high' | 'medium' | 'low';
   identifier: string;
-  metadata: Record<string, any>;
+  metadata: Record<string, unknown>;
   endpoint?: string;
   userAgent?: string;
   ip?: string;
@@ -47,7 +47,7 @@ export interface SecurityAlert {
   severity: 'critical' | 'high' | 'medium' | 'low';
   timestamp: number;
   resolved: boolean;
-  metadata: Record<string, any>;
+  metadata: Record<string, unknown>;
   actions: string[];
 }
 
@@ -64,7 +64,7 @@ const securityLogger = createLogger({ module: 'security-monitoring' });
 export function recordSecurityMetric(
   eventType: string,
   identifier: string,
-  metadata: Record<string, any> = {}
+  metadata: Record<string, unknown> = {}
 ): void {
   const severity = getSeverityForEvent(eventType);
   const timestamp = Date.now();
@@ -75,10 +75,10 @@ export function recordSecurityMetric(
     severity,
     identifier,
     metadata,
-    endpoint: metadata.endpoint,
-    userAgent: metadata.userAgent,
-    ip: metadata.ip,
-    count: metadata.count || 1,
+    endpoint: metadata.endpoint as string,
+    userAgent: metadata.userAgent as string,
+    ip: metadata.ip as string,
+    count: (metadata.count as number) || 1,
   };
   
   // Store metric
@@ -246,7 +246,7 @@ export function getSecurityMetrics(
   const cutoff = timeWindow ? Date.now() - timeWindow : 0;
   const allMetrics: SecurityMetrics[] = [];
   
-  for (const [key, metrics] of securityMetrics.entries()) {
+  for (const [, metrics] of securityMetrics.entries()) {
     const filteredMetrics = metrics.filter(m => {
       if (cutoff && m.timestamp < cutoff) return false;
       if (eventType && m.eventType !== eventType) return false;

@@ -1,5 +1,5 @@
-import { recordSecurityMetric, getSecurityMetrics, type SecurityMetrics } from './monitoring';
-import { logSecurityEvent, logError, createLogger } from '@/lib/logger';
+import { recordSecurityMetric, getSecurityMetrics } from './monitoring';
+import { logSecurityEvent, createLogger } from '@/lib/logger';
 
 // Anomaly detection configuration
 const ANOMALY_CONFIG = {
@@ -175,13 +175,13 @@ initializeKnownPatterns();
 export function trackSecurityEvent(
   eventType: string,
   identifier: string,
-  metadata: Record<string, any> = {}
+  metadata: Record<string, unknown> = {}
 ): void {
   // Record in monitoring system
   recordSecurityMetric(eventType, identifier, metadata);
   
   // Perform real-time anomaly detection
-  const anomalyResult = detectRealTimeAnomaly(eventType, identifier, metadata);
+  const anomalyResult = detectRealTimeAnomaly(eventType, identifier);
   
   if (anomalyResult.isAnomaly) {
     // Log anomaly
@@ -218,10 +218,9 @@ export function trackSecurityEvent(
  */
 function detectRealTimeAnomaly(
   eventType: string,
-  identifier: string,
-  metadata: Record<string, any>
+  identifier: string
 ): AnomalyDetectionResult {
-  const now = Date.now();
+  // const now = Date.now();
   const recentMetrics = getSecurityMetrics(
     undefined,
     identifier,
@@ -322,7 +321,7 @@ function detectRealTimeAnomaly(
 function updateUserBehaviorProfile(
   identifier: string,
   eventType: string,
-  metadata: Record<string, any>
+  metadata: Record<string, unknown>
 ): void {
   const now = Date.now();
   
@@ -358,8 +357,9 @@ function updateUserBehaviorProfile(
   
   // Update endpoint patterns
   if (metadata.endpoint) {
-    profile.baselineMetrics.endpointPatterns[metadata.endpoint] = 
-      (profile.baselineMetrics.endpointPatterns[metadata.endpoint] || 0) + 1;
+    const endpoint = metadata.endpoint as string;
+    profile.baselineMetrics.endpointPatterns[endpoint] = 
+      (profile.baselineMetrics.endpointPatterns[endpoint] || 0) + 1;
   }
   
   // Update timing patterns (hour of day)
@@ -385,7 +385,7 @@ function updateUserBehaviorProfile(
 function checkForKnownPatterns(
   eventType: string,
   identifier: string,
-  metadata: Record<string, any>
+  metadata: Record<string, unknown>
 ): void {
   const searchText = JSON.stringify(metadata).toLowerCase();
   

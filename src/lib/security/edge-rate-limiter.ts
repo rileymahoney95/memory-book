@@ -7,7 +7,7 @@ import { logEdgeSecurityEvent, logEdgeError, edgeRateLimitLogger } from './edge-
 export const EDGE_RATE_LIMITS = {
   // Authentication endpoints - stricter limits
   auth: {
-    requests: 5,
+    requests: 15,
     window: 60000, // 1 minute in ms
   },
   // Media upload endpoints - moderate limits
@@ -110,7 +110,7 @@ const edgeStore = new EdgeMemoryStore();
 export async function checkEdgeRateLimit(
   identifier: string,
   limitType: keyof typeof EDGE_RATE_LIMITS,
-  context?: Record<string, any>
+  context?: Record<string, unknown>
 ): Promise<EdgeRateLimitResult> {
   try {
     const result = await edgeStore.check(identifier, limitType);
@@ -279,10 +279,12 @@ export function cleanupEdgeRateLimit(): void {
   }
 }
 
-export default {
+const edgeRateLimiter = {
   checkEdgeRateLimit,
   getEdgeRateLimitIdentifier,
   withEdgeRateLimit,
   getEdgeRateLimitType,
   cleanupEdgeRateLimit,
 };
+
+export default edgeRateLimiter;

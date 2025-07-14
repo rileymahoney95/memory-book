@@ -17,7 +17,7 @@ const memoryStore = new Map<string, { count: number; resetTime: number }>();
 export const RATE_LIMITS = {
   // Authentication endpoints - stricter limits
   auth: {
-    requests: 5,
+    requests: 15,
     window: "1 m" as const,
     blockDuration: "15 m" as const,
   },
@@ -176,7 +176,7 @@ if (typeof setInterval !== 'undefined') {
 export async function checkRateLimit(
   identifier: string,
   limitType: keyof typeof RATE_LIMITS,
-  context?: Record<string, any>
+  context?: Record<string, unknown>
 ): Promise<RateLimitResult> {
   try {
     const rateLimiter = rateLimiters[limitType];
@@ -473,7 +473,7 @@ export async function clearRateLimit(
   }
 }
 
-export default {
+const rateLimiter = {
   checkRateLimit,
   getRateLimitIdentifier,
   withRateLimit,
@@ -482,3 +482,5 @@ export default {
   getRateLimitStats,
   clearRateLimit,
 };
+
+export default rateLimiter;

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   requireAuthentication,
   createAuthErrorResponse,
-  createAuthorizationErrorResponse,
 } from '@/lib/auth-utils';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import {
@@ -175,7 +174,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     // Filter out undefined values to prevent DynamoDB errors
     const filteredUpdates = Object.fromEntries(
-      Object.entries(validatedData).filter(([_, value]) => value !== undefined)
+      Object.entries(validatedData).filter(([, value]) => value !== undefined)
     );
 
     if (Object.keys(filteredUpdates).length === 0) {

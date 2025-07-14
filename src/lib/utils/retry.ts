@@ -28,8 +28,8 @@ const DEFAULT_OPTIONS: Required<RetryOptions> = {
     
     // Check for specific HTTP status codes if available
     if ('status' in error) {
-      const status = (error as any).status;
-      return status >= 500 || status === 408 || status === 429; // Server errors, timeout, rate limit
+      const status = (error as { status?: number }).status;
+      return status !== undefined && (status >= 500 || status === 408 || status === 429); // Server errors, timeout, rate limit
     }
     
     return false;

@@ -2,7 +2,7 @@ import { Session } from 'next-auth';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 import { logSecurityEvent, logError } from '@/lib/logger';
-import { checkEditTimeWindow, checkMemorialAccess } from './memorial-access';
+// import { checkEditTimeWindow, checkMemorialAccess } from './memorial-access';
 
 // Enhanced permission result interfaces
 export interface MediaPermissionResult {
@@ -159,7 +159,7 @@ export async function checkMediaPermissions(
   context: PermissionCheckContext
 ): Promise<MediaPermissionResult> {
   try {
-    const { userId, media, memorial, session, action } = context;
+    const { userId, media, memorial, action } = context;
     
     // Validate media record
     const mediaValidation = validateMediaRecord(media);
@@ -298,7 +298,7 @@ function getPermissionDeniedReason(
       
     case 'media_contributor':
       if (timeWindow?.windowExpired) {
-        const remainingHours = Math.ceil((24 - timeWindow.hoursElapsed) * 100) / 100;
+        // const remainingHours = Math.ceil((24 - timeWindow.hoursElapsed) * 100) / 100;
         return `${action} window expired. You had 24 hours from upload to ${action} your media (${timeWindow.hoursElapsed.toFixed(1)} hours have passed)`;
       }
       return `Unable to ${action} your media within the time window`;

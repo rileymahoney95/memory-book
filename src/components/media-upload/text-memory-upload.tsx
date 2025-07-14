@@ -196,7 +196,8 @@ export function TextMemoryUpload({
     );
   }
 
-  if (!session?.user?.id) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (!((session as any)?.user as { id?: string })?.id) {
     return (
       <Button 
         variant={buttonVariant} 

@@ -22,7 +22,6 @@ interface MediaEditModalProps {
 
 export function MediaEditModal({
   media,
-  memorialId,
   isOpen,
   onClose,
   onSave,

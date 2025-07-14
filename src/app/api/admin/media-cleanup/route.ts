@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
+import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';
 import { S3MediaStorage } from '@/lib/s3/s3-client';
@@ -37,25 +37,20 @@ export async function POST(request: NextRequest) {
     const response = await dynamoClient.getMediaByMemorial(memorialId, 1000);
     const mediaRecords = response.items;
 
-    const orphanedRecords: any[] = [];
-    const validRecords: any[] = [];
+    const orphanedRecords: typeof mediaRecords = [];
+    const validRecords: typeof mediaRecords = [];
 
     // Check each record to see if the S3 file exists
     for (const record of mediaRecords) {
       try {
         await s3Storage.getObjectDirect(record.s3Key);
         validRecords.push(record);
-      } catch (error: any) {
-        if (error?.name === 'NoSuchKey' || error?.Code === 'NoSuchKey') {
-          orphanedRecords.push({
-            uuid: record.uuid,
-            s3Key: record.s3Key,
-            originalFileName: record.originalFileName,
-            createdAt: record.createdAt,
-          });
+      } catch (error: unknown) {
+        if ((error as Error & { name?: string; Code?: string })?.name === 'NoSuchKey' || (error as Error & { name?: string; Code?: string })?.Code === 'NoSuchKey') {
+          orphanedRecords.push(record);
         } else {
           // Other S3 errors - might be temporary
-          console.warn(`S3 error checking ${record.s3Key}:`, error.message);
+          console.warn(`S3 error checking ${record.s3Key}:`, (error as Error)?.message || error);
         }
       }
     }

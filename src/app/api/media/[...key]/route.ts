@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
+import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { S3MediaStorage } from '@/lib/s3/s3-client';
 import { urlCache } from '@/lib/s3/url-cache';
 import {
   logApiRequest,
-  logApiResponse,
   logError,
-  logSecurityEvent,
 } from '@/lib/logger';
 
 // Cache presigned URLs for 1 hour and 50 minutes (since they expire in 2 hours)
@@ -77,9 +75,12 @@ export async function GET(
           'Last-Modified': s3Response.LastModified?.toUTCString() || '',
         },
       });
-    } catch (s3Error: any) {
+    } catch (s3Error: unknown) {
       // Handle specific S3 errors
-      if (s3Error?.name === 'NoSuchKey' || s3Error?.Code === 'NoSuchKey') {
+      if (
+        (s3Error as { name?: string })?.name === 'NoSuchKey' || 
+        (s3Error as { Code?: string })?.Code === 'NoSuchKey'
+      ) {
         // Log as warning since this is a client-side error (missing file)
         console.warn(`S3 file not found: ${s3Key}`);
         return NextResponse.json({ error: 'File not found' }, { status: 404 });

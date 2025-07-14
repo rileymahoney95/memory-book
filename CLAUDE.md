@@ -32,7 +32,8 @@ The project uses standard Next.js testing patterns. Check existing test files to
 ### Tech Stack
 
 - **Frontend**: Next.js 15 with React 19, TypeScript, Tailwind CSS
-- **Authentication**: NextAuth.js with Google OAuth
+- **Authentication**: NextAuth.js with Google OAuth and email/password credentials
+- **Validation**: Zod for API request/response validation
 - **Database**: DynamoDB with multi-table design
 - **Storage**: AWS S3 with presigned URLs
 - **UI Components**: Radix UI with shadcn/ui components
@@ -43,10 +44,12 @@ The project uses standard Next.js testing patterns. Check existing test files to
 
 #### Authentication Flow
 
-- Uses NextAuth.js with Google OAuth as primary method
-- Session validation pattern: `const session = await getServerSession(authOptions);`
-- Always check `session?.user?.id` before authenticated operations
-- User creation/retrieval handled automatically in auth callbacks
+- **Providers**: NextAuth.js with Google OAuth and email/password credentials
+- **Email Authentication**: Full registration with email verification, account lockout protection
+- **Session validation pattern**: `const session = await getServerSession(authOptions);`
+- **Security**: Always check `session?.user?.id` before authenticated operations
+- **User creation/retrieval**: Handled automatically in auth callbacks
+- **Rate limiting**: All auth endpoints protected with 5 req/min limits
 
 #### Database Design (DynamoDB)
 
@@ -86,6 +89,44 @@ The project uses standard Next.js testing patterns. Check existing test files to
 - **Validation**: Real-time character counting and length validation
 - **Benefits**: Immediate edit consistency, faster loading, simplified architecture
 
+#### API Validation with Zod
+
+**ALWAYS use Zod for API route validation** to maintain consistency across the codebase. Manual validation is deprecated.
+
+**Existing Validation Schemas:**
+- **Media APIs**: `/src/lib/validation/media-schemas.ts` (comprehensive media validation)
+- **Auth APIs**: `/src/lib/validation/auth-schemas.ts` (authentication, registration, verification)
+- **Memorial APIs**: `/src/lib/validation/memorial-schemas.ts` (memorial CRUD operations)
+- **Social APIs**: `/src/lib/validation/social-schemas.ts` (comments, likes, interactions)
+
+**Standard Validation Pattern:**
+```typescript
+// 1. Import schema and parser utility
+import { mediaUpdateSchema, parseAuthRequest } from '@/lib/validation/media-schemas';
+
+// 2. Parse and validate request body
+const parseResult = await parseAuthRequest(request, mediaUpdateSchema);
+
+if (!parseResult.success) {
+  return NextResponse.json(parseResult.error, { status: 400 });
+}
+
+const { caption, textContent } = parseResult.data;
+```
+
+**Schema Creation Guidelines:**
+- **Transformations**: Use `.transform()` for sanitization (emails, names, text content)
+- **Refinements**: Use `.refine()` for complex validation (password confirmation, disposable emails)
+- **Strict Mode**: Always use `.strict()` to reject unknown fields
+- **Error Messages**: Provide grief-sensitive, user-friendly error messages
+- **Type Safety**: Export TypeScript types from schemas using `z.infer<typeof schema>`
+
+**Security Integration:**
+- **Built-in Sanitization**: Schemas automatically sanitize inputs using `/src/lib/security/sanitization`
+- **Rate Limiting**: All validated endpoints use existing rate limiting middleware
+- **Logging**: Validation failures are logged for security monitoring
+- **Error Handling**: Structured error responses compatible with frontend error handling
+
 #### Email Service (AWS SES)
 
 - **Service**: AWS Simple Email Service (SES) for transactional emails
@@ -107,6 +148,9 @@ The project uses standard Next.js testing patterns. Check existing test files to
 
 ```
 /api/auth/[...nextauth]/              # NextAuth configuration
+/api/auth/register                   # Email/password registration with verification
+/api/auth/verify-email               # Email verification with secure tokens
+/api/auth/resend-verification        # Resend verification with cooldown protection
 /api/memorial/                       # Memorial CRUD operations
 /api/media/upload                    # File upload (presigned URLs)
 /api/media/text-upload               # Text memory creation (DynamoDB)
@@ -208,6 +252,7 @@ When working with this project, the following common page references map to thes
 - Media handling in `/src/components/media-*` components
 - Reusable UI components in `/src/components/ui/` folder
 - Server utilities in `/src/lib/` folder
+- **Validation schemas** in `/src/lib/validation/` folder - organized by feature domain
 
 ### Error Handling
 
@@ -216,12 +261,21 @@ When working with this project, the following common page references map to thes
 - Graceful degradation for non-critical features
 - Clear error messages appropriate for grief context
 
+### API Development Best Practices
+
+- **ALWAYS use Zod validation** for all API routes - manual validation is deprecated
+- Follow existing validation patterns in `/src/lib/validation/` schemas
+- Use `parseAuthRequest()` utility for consistent request parsing and error handling
+- Include automatic sanitization through Zod transforms
+- Export TypeScript types from schemas for type safety
+
 ### Security Best Practices
 
 - Always validate user permissions for memorial access
 - Use presigned URLs instead of direct file access
-- Sanitize all user inputs, especially memorial content
+- **Use Zod schemas with built-in sanitization** - never trust raw user input
 - Never log sensitive information (emails, user data)
+- Apply rate limiting to all new API endpoints
 
 ## Environment Variables
 

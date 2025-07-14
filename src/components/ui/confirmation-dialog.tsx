@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Trash2, Info, X } from 'lucide-react';
+import { AlertTriangle, Trash2, Info } from 'lucide-react';
 
 interface ConfirmationDialogProps {
   isOpen: boolean;

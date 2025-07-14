@@ -1,4 +1,4 @@
-import { getServerSession } from 'next-auth';
+import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
 import { DynamoMediaClient } from '@/lib/dynamo/media-client';

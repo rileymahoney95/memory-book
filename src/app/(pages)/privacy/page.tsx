@@ -310,7 +310,7 @@ export default function PrivacyPolicy() {
                   court order, or government request
                 </li>
                 <li>
-                  <strong>Safety and Security:</strong> To protect users' safety
+                  <strong>Safety and Security:</strong> To protect users&apos; safety
                   or investigate potential violations
                 </li>
                 <li>
@@ -319,7 +319,7 @@ export default function PrivacyPolicy() {
                 </li>
               </ul>
 
-              <h4>5.3 What We Don't Share</h4>
+              <h4>5.3 What We Don&apos;t Share</h4>
               <p>We never:</p>
               <ul>
                 <li>Sell your personal information to third parties</li>
@@ -372,7 +372,7 @@ export default function PrivacyPolicy() {
               <ul>
                 <li>Control all privacy settings and access permissions</li>
                 <li>Add or remove contributors at any time</li>
-                <li>Download all memorial content you've uploaded</li>
+                <li>Download all memorial content you&apos;ve uploaded</li>
                 <li>
                   Designate a successor administrator for memorial continuity
                 </li>
@@ -450,7 +450,7 @@ export default function PrivacyPolicy() {
 
           <Card className='border-none shadow-lg bg-white'>
             <CardHeader>
-              <CardTitle>8. Children's Privacy</CardTitle>
+              <CardTitle>8. Children&apos;s Privacy</CardTitle>
             </CardHeader>
             <CardContent className='prose prose-amber max-w-none'>
               <p>
@@ -503,7 +503,7 @@ export default function PrivacyPolicy() {
                 <li>Investigate and contain the breach immediately</li>
                 <li>Notify affected users within 72 hours of discovery</li>
                 <li>Provide clear information about what data was involved</li>
-                <li>Explain the steps we're taking to address the breach</li>
+                <li>Explain the steps we&apos;re taking to address the breach</li>
                 <li>Offer guidance on protective measures you can take</li>
                 <li>Notify relevant authorities as required by law</li>
               </ul>
@@ -522,7 +522,7 @@ export default function PrivacyPolicy() {
               </p>
               <ul>
                 <li>
-                  Memorial content is preserved even if the creator's account
+                  Memorial content is preserved even if the creator&apos;s account
                   becomes inactive
                 </li>
                 <li>Memorial owners can designate successor administrators</li>
@@ -554,15 +554,15 @@ export default function PrivacyPolicy() {
               <ul>
                 <li>
                   <strong>Google OAuth:</strong> For secure account
-                  authentication (governed by Google's privacy policy)
+                  authentication (governed by Google&apos;s privacy policy)
                 </li>
                 <li>
                   <strong>Stripe:</strong> For secure payment processing
-                  (governed by Stripe's privacy policy)
+                  (governed by Stripe&apos;s privacy policy)
                 </li>
                 <li>
                   <strong>AWS:</strong> For reliable data storage and hosting
-                  (governed by AWS's privacy policy)
+                  (governed by AWS&apos;s privacy policy)
                 </li>
               </ul>
               <p>
@@ -585,7 +585,7 @@ export default function PrivacyPolicy() {
               <ul>
                 <li>
                   <strong>Right to Know:</strong> What personal information we
-                  collect and how it's used
+                  collect and how it&apos;s used
                 </li>
                 <li>
                   <strong>Right to Delete:</strong> Request deletion of your
@@ -593,7 +593,7 @@ export default function PrivacyPolicy() {
                 </li>
                 <li>
                   <strong>Right to Opt-Out:</strong> Opt out of sale of personal
-                  information (we don't sell data)
+                  information (we don&apos;t sell data)
                 </li>
                 <li>
                   <strong>Right to Non-Discrimination:</strong> Equal service
@@ -602,7 +602,7 @@ export default function PrivacyPolicy() {
               </ul>
               <p>
                 To exercise these rights, contact us at privacy@memorybook.com
-                with "CCPA Request" in the subject line.
+                with &quot;CCPA Request&quot; in the subject line.
               </p>
             </CardContent>
           </Card>
@@ -655,7 +655,7 @@ export default function PrivacyPolicy() {
                 </li>
                 <li>Post a notice on our website highlighting the changes</li>
                 <li>
-                  Update the "Last updated" date at the top of this policy
+                  Update the &quot;Last updated&quot; date at the top of this policy
                 </li>
                 <li>
                   For significant changes, request your consent where required

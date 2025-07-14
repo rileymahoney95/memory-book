@@ -172,7 +172,7 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
 
     // Filter out undefined values to avoid DynamoDB errors
     const filteredUpdates = Object.fromEntries(
-      Object.entries(updates).filter(([_, value]) => value !== undefined)
+      Object.entries(updates).filter(([, value]) => value !== undefined)
     );
 
     if (Object.keys(filteredUpdates).length === 0) {
@@ -295,7 +295,7 @@ export class DynamoMemorialsClient extends BaseDynamoClient {
 
     // Create a filter expression for the scan operation
     const nameExpressions: string[] = [];
-    const expressionAttributeValues: Record<string, any> = {};
+    const expressionAttributeValues: Record<string, unknown> = {};
     const expressionAttributeNames: Record<string, string> = {
       '#visibility': 'visibility',
     };

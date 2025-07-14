@@ -30,8 +30,6 @@ function hasSocialData(
 export function MemoryCardSocial({
   media,
   memorialId,
-  currentUserId,
-  currentUserName,
   onCommentsModalOpen,
   className,
   compact = false,

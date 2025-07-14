@@ -1,6 +1,6 @@
 import { Session } from 'next-auth';
 import { DynamoMemorialsClient } from '@/lib/dynamo/memorials-client';
-import { DynamoCommentsClient } from '@/lib/dynamo/comments-client';
+// import { DynamoCommentsClient } from '@/lib/dynamo/comments-client';
 import { MemorialRecord } from '@/lib/dynamo/types/memorial.record';
 import { CommentRecord } from '@/lib/dynamo/types/comment.record';
 import { logSecurityEvent, logError } from '@/lib/logger';
@@ -147,7 +147,7 @@ export async function checkCommentPermissions(
       };
     }
 
-    let comment: CommentRecord | undefined = existingComment;
+    const comment: CommentRecord | undefined = existingComment;
 
     // For update/delete operations, ensure we have comment data
     if (commentId && (action === 'update' || action === 'delete') && !comment) {

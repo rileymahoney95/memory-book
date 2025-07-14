@@ -26,7 +26,7 @@ export function PhotoDisplayWithEdit({
 
   const handlePhotoUpdate = async (photoType: 'cover' | 'profile', newUrl: string) => {
     try {
-      let updateData: any = {}
+      const updateData: Record<string, unknown> = {}
       
       if (photoType === 'cover') {
         updateData.coverPhotos = [newUrl]

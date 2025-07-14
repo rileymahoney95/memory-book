@@ -1,5 +1,6 @@
 import { getProviders } from 'next-auth/react';
-import { getServerSession } from 'next-auth';
+// import { getServerSession } from 'next-auth';
+import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -23,6 +24,7 @@ export default async function Login({
   }
 
   const providers = await getProviders();
+  // const providers = null; // Server-side provider fetching not needed with static config
 
   return (
     <div className='min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100'>

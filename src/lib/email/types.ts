@@ -35,3 +35,41 @@ export interface SupportEmailData {
   description: string;
   attachments?: EmailAttachment[];
 }
+
+// Email verification template data
+export interface EmailVerificationData {
+  name: string;
+  email: string;
+  verificationUrl: string;
+  expiresIn: string;
+}
+
+// Welcome email template data
+export interface WelcomeEmailData {
+  name: string;
+  email: string;
+  loginUrl: string;
+}
+
+// Password reset template data (for future use)
+export interface PasswordResetData {
+  name: string;
+  email: string;
+  resetUrl: string;
+  expiresIn: string;
+}
+
+// Email template types
+export type EmailTemplateType = 
+  | 'email-verification'
+  | 'welcome'
+  | 'password-reset'
+  | 'support-confirmation'
+  | 'support-forward';
+
+// Template data union type
+export type EmailTemplateData = 
+  | EmailVerificationData
+  | WelcomeEmailData
+  | PasswordResetData
+  | SupportEmailData;
