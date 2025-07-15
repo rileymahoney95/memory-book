@@ -8,7 +8,7 @@
  * Processing Pipeline:
  * 1. Triggered by S3 ObjectCreated events for video files (.mp4, .mov)
  * 2. Downloads video from S3 to Lambda's /tmp directory
- * 3. Generates thumbnail image at 1-second mark (320x240 resolution)
+ * 3. Generates thumbnail image at 1-second mark (640 px max-width, Retina-ready)
  * 4. Creates optimized MP4 with web-friendly encoding (H.264/AAC, max 1280px width)
  * 5. Uploads processed files back to S3 in organized directory structure
  * 6. Updates DynamoDB Media record with processing status and metadata
@@ -167,7 +167,7 @@ export const handler = async (event) => {
           .seekInput(1) // Seek to 1 second
           .outputOptions([
             '-vframes 1', // Extract only one frame
-            '-vf scale=320:240:force_original_aspect_ratio=decrease', // Preserve aspect ratio, fit within 320x240
+            '-vf scale=640:-2:force_original_aspect_ratio=decrease', // Preserve aspect ratio, max width 640px (2× for Hi-DPI)
             '-f image2', // Output as image
           ])
           .output(thumbnailPath)
