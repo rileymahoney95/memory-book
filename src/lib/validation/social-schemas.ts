@@ -38,6 +38,7 @@ export const updateCommentSchema = z.object({
 export const getCommentsQuerySchema = z.object({
   limit: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => {
       if (!val) return 20; // Default limit
@@ -47,6 +48,7 @@ export const getCommentsQuerySchema = z.object({
     }),
   lastKey: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => {
       if (!val || val === 'undefined' || val === 'null') return undefined;
@@ -56,16 +58,22 @@ export const getCommentsQuerySchema = z.object({
         return undefined;
       }
     }),
-  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+  sortOrder: z
+    .enum(['asc', 'desc'])
+    .nullable()
+    .optional()
+    .transform((val) => val ?? 'desc'),
 });
 
 export const getLikesQuerySchema = z.object({
   includeRecentLikes: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => val === 'true'),
   limit: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => {
       if (!val) return 5; // Default limit for recent likes
@@ -78,18 +86,22 @@ export const getLikesQuerySchema = z.object({
 export const getMediaWithSocialQuerySchema = z.object({
   includeSocial: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => val === 'true'),
   includeRecentComments: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => val === 'true'),
   includeRecentLikes: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => val === 'true'),
   limit: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => {
       if (!val) return 10; // Default limit
@@ -99,6 +111,7 @@ export const getMediaWithSocialQuerySchema = z.object({
     }),
   lastKey: z
     .string()
+    .nullable()
     .optional()
     .transform((val) => {
       if (!val || val === 'undefined' || val === 'null') return undefined;

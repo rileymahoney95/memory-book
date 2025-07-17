@@ -182,30 +182,109 @@ export const handler = async (event) => {
           .run();
       });
 
-      // Process video with web-optimized encoding
-      console.log(`Processing video: ${outputPath}`);
-      await new Promise((resolve, reject) => {
-        ffmpeg(inputPath)
-          .outputOptions([
-            '-c:v libx264',
-            '-crf 23',
-            '-preset medium',
-            '-c:a aac',
-            '-b:a 128k',
-            '-movflags +faststart',
-            '-vf scale=1280:-2',
-          ])
-          .output(outputPath)
-          .on('end', () => {
-            console.log(`Video processing completed: ${outputPath}`);
-            resolve();
-          })
-          .on('error', (err) => {
-            console.error(`Video processing failed: ${err.message}`);
+      // Extract video metadata using ffprobe to determine processing strategy
+      console.log(`Extracting video metadata...`);
+      const metadata = await new Promise((resolve, reject) => {
+        ffmpeg.ffprobe(inputPath, (err, metadata) => {
+          if (err) {
+            console.error(`Failed to extract metadata: ${err.message}`);
             reject(err);
-          })
-          .run();
+          } else {
+            // Find the video and audio streams
+            const videoStream = metadata.streams.find(
+              (stream) => stream.codec_type === 'video'
+            );
+            const audioStream = metadata.streams.find(
+              (stream) => stream.codec_type === 'audio'
+            );
+
+            if (!videoStream) {
+              console.error('No video stream found in metadata');
+              reject(new Error('No video stream found'));
+              return;
+            }
+
+            const width = videoStream.width || 0;
+            const height = videoStream.height || 0;
+            const duration = metadata.format.duration || 0;
+            const videoCodec = videoStream.codec_name || '';
+            const audioCodec = audioStream?.codec_name || '';
+
+            console.log(
+              `Video metadata: ${width}x${height}, ${duration.toFixed(
+                1
+              )}s, video: ${videoCodec}, audio: ${audioCodec}`
+            );
+
+            resolve({
+              width,
+              height,
+              duration,
+              videoCodec,
+              audioCodec,
+              videoStream,
+              audioStream,
+            });
+          }
+        });
       });
+
+      // Determine if we can skip re-encoding (stream copy)
+      const canSkipReencode =
+        metadata.videoCodec === 'h264' &&
+        metadata.width <= 1280 &&
+        metadata.audioCodec === 'aac';
+
+      // Process video with optimal strategy
+      console.log(`Processing video: ${outputPath}`);
+      if (canSkipReencode) {
+        console.log(
+          `Video already optimized (H.264 ≤1280px + AAC) - using stream copy`
+        );
+        await new Promise((resolve, reject) => {
+          ffmpeg(inputPath)
+            .outputOptions([
+              '-c:v copy', // Copy video stream without re-encoding
+              '-c:a copy', // Copy audio stream without re-encoding
+              '-movflags +faststart', // Move moov atom to front for fast web playback
+            ])
+            .output(outputPath)
+            .on('end', () => {
+              console.log(`Video stream copy completed: ${outputPath}`);
+              resolve();
+            })
+            .on('error', (err) => {
+              console.error(`Video stream copy failed: ${err.message}`);
+              reject(err);
+            })
+            .run();
+        });
+      } else {
+        console.log(`Video needs transcoding - using optimized H.264 encode`);
+        await new Promise((resolve, reject) => {
+          ffmpeg(inputPath)
+            .outputOptions([
+              '-c:v libx264',
+              '-crf 23',
+              '-preset veryfast', // Much faster than 'medium' with minimal quality loss
+              '-threads 0', // Use all available CPU threads
+              '-c:a aac',
+              '-b:a 128k',
+              '-movflags +faststart',
+              '-vf scale=1280:-2',
+            ])
+            .output(outputPath)
+            .on('end', () => {
+              console.log(`Video transcoding completed: ${outputPath}`);
+              resolve();
+            })
+            .on('error', (err) => {
+              console.error(`Video transcoding failed: ${err.message}`);
+              reject(err);
+            })
+            .run();
+        });
+      }
 
       // Extract memorial ID and filename from S3 key
       const keyParts = key.split('/');
@@ -246,35 +325,6 @@ export const handler = async (event) => {
         ),
       ]);
       console.log(`Successfully uploaded processed files to S3`);
-
-      // Extract video metadata using ffprobe
-      console.log(`Extracting video metadata...`);
-      const metadata = await new Promise((resolve, reject) => {
-        ffmpeg.ffprobe(inputPath, (err, metadata) => {
-          if (err) {
-            console.error(`Failed to extract metadata: ${err.message}`);
-            reject(err);
-          } else {
-            // Find the video stream
-            const videoStream = metadata.streams.find(
-              (stream) => stream.codec_type === 'video'
-            );
-            if (!videoStream) {
-              console.error('No video stream found in metadata');
-              reject(new Error('No video stream found'));
-              return;
-            }
-
-            const width = videoStream.width || 0;
-            const height = videoStream.height || 0;
-            const duration = metadata.format.duration || 0;
-            console.log(
-              `Video metadata: ${width}x${height}, ${duration.toFixed(1)}s`
-            );
-            resolve({ width, height, duration });
-          }
-        });
-      });
 
       // Find DynamoDB record matching this S3 key
       console.log(`Querying DynamoDB for record with s3Key: ${key}`);

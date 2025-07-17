@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
       caption,
       contributorFirstName,
       contributorLastName,
+      clientThumbnail,
     } = body;
 
     const dynamo = new DynamoMediaClient();
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
       caption,
       contributorFirstName,
       contributorLastName,
+      clientThumbnail,
     });
 
     return NextResponse.json(record);

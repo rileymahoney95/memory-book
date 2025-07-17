@@ -29,6 +29,7 @@ import {
   canEditMedia,
   canDeleteMedia,
 } from '@/lib/permissions/media-permissions-client';
+import { VideoThumbnailResult } from '@/lib/utils/video-thumbnail';
 
 interface TextMemoryPreviewProps {
   memory: Memory;
@@ -159,6 +160,18 @@ interface Memory {
   processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
   originalFileName?: string;
   memorialId: string;
+  clientThumbnail?: {
+    dataUrl: string;
+    originalDimensions: {
+      width: number;
+      height: number;
+    };
+    thumbnailDimensions: {
+      width: number;
+      height: number;
+    };
+    duration: number;
+  };
 }
 
 interface ThemedMemoryWallProps {
@@ -219,7 +232,81 @@ const convertMediaRecordToMemory = (
     originalFileName: record.originalFileName,
     duration: record.duration,
     memorialId: memorialId,
+    clientThumbnail: record.clientThumbnail, // Client thumbnail from database
   };
+};
+
+// Helper functions for media source generation
+const getMediaSource = (memory: Memory, useProcessed = true) => {
+  if (
+    memory.type === 'image' ||
+    (useProcessed && memory.processingStatus === 'completed')
+  ) {
+    return getCloudFrontUrl(
+      useProcessed && memory.processingStatus === 'completed' && memory.processedKey
+        ? memory.processedKey
+        : memory.s3Key
+    );
+  }
+  return getCloudFrontUrl(memory.s3Key);
+};
+
+const getThumbnailSource = (memory: Memory) => {
+  if (memory.type === 'image') {
+    return getMediaSource(memory);
+  }
+
+  // For videos, prioritize server thumbnail over client thumbnail
+  if (memory.type === 'video') {
+    // Check for server-generated thumbnail first (higher quality)
+    if (memory.thumbnailKey) {
+      return getCloudFrontUrl(memory.thumbnailKey);
+    }
+
+    // Fall back to client thumbnail for immediate display
+    if (memory.clientThumbnail) {
+      return memory.clientThumbnail.dataUrl;
+    }
+  }
+
+  // Fallback to video placeholder
+  return getVideoPlaceholderDataUrl();
+};
+
+const getPlaceholderDataUrl = () => {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 200 150">
+      <rect width="200" height="150" fill="#f3f4f6"/>
+      <g fill="#9ca3af">
+        <rect x="20" y="20" width="160" height="110" rx="8" fill="none" stroke="#9ca3af" stroke-width="2"/>
+        <circle cx="50" cy="50" r="8"/>
+        <path d="M30 100 L60 70 L90 100 L120 60 L170 110 L170 120 L30 120 Z"/>
+      </g>
+      <text x="100" y="140" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#6b7280">
+        Image not found
+      </text>
+    </svg>
+  `;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
+};
+
+const getVideoPlaceholderDataUrl = () => {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 200 150">
+      <rect width="200" height="150" fill="#1f2937"/>
+      <g fill="#9ca3af">
+        <circle cx="100" cy="75" r="25" fill="#374151"/>
+        <path d="M90 65 L110 75 L90 85 Z" fill="#9ca3af"/>
+      </g>
+    </svg>
+  `;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
+};
+
+const formatDuration = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = Math.floor(seconds % 60);
+  return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
 export default function ThemedMemoryWall({
@@ -244,6 +331,29 @@ export default function ThemedMemoryWall({
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
   const [lastKey, setLastKey] = useState<Record<string, unknown> | string | undefined>(initialLastKey);
+  const [clientThumbnails, setClientThumbnails] = useState<Map<string, VideoThumbnailResult>>(new Map());
+  
+  // Effect to handle server thumbnail updates and processing status changes
+  useEffect(() => {
+    originalRecords.forEach(record => {
+      if (record.mediaType === 'video') {
+        // If server thumbnail is now available, client thumbnail can be removed
+        if (record.thumbnailKey && clientThumbnails.has(record.uuid)) {
+          console.log(`Server thumbnail ready for ${record.uuid}, removing client thumbnail`);
+          setClientThumbnails(prev => {
+            const newMap = new Map(prev);
+            newMap.delete(record.uuid);
+            return newMap;
+          });
+        }
+        
+        // If server processing failed, keep client thumbnail
+        if (record.processingStatus === 'failed' && clientThumbnails.has(record.uuid)) {
+          console.warn(`Server thumbnail generation failed for ${record.uuid}, keeping client thumbnail`);
+        }
+      }
+    });
+  }, [originalRecords, clientThumbnails]);
 
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -490,8 +600,17 @@ export default function ThemedMemoryWall({
       return getMediaSource(memory);
     }
 
-    if (memory.thumbnailKey) {
-      return getCloudFrontUrl(memory.thumbnailKey);
+    // For videos, prioritize server thumbnail over client thumbnail
+    if (memory.type === 'video') {
+      // Check for server-generated thumbnail first (higher quality)
+      if (memory.thumbnailKey) {
+        return getCloudFrontUrl(memory.thumbnailKey);
+      }
+
+      // Fall back to client thumbnail for immediate display
+      if (memory.clientThumbnail) {
+        return memory.clientThumbnail.dataUrl;
+      }
     }
 
     return getVideoPlaceholderDataUrl();
@@ -964,8 +1083,23 @@ export default function ThemedMemoryWall({
                 className='object-cover'
                 onError={(e) => {
                   const img = e.target as HTMLImageElement;
-                  img.src = getPlaceholderDataUrl();
-                  img.onerror = null;
+                  const currentSrc = img.src;
+                  
+                  // Enhanced error handling for thumbnail loading with proper cascade
+                  // If this was a server thumbnail that failed, try client thumbnail
+                  if ((currentSrc.includes('cloudfront') || currentSrc.includes('s3')) && 
+                      !currentSrc.startsWith('data:')) {
+                    if (memory.clientThumbnail) {
+                      console.log(`Server thumbnail failed for ${memory.id}, falling back to client thumbnail`);
+                      img.src = memory.clientThumbnail.dataUrl;
+                      return;
+                    }
+                  }
+                  
+                  // If client thumbnail failed or no client thumbnail available, use placeholder
+                  console.log(`Using placeholder for ${memory.id}`);
+                  img.src = memory.type === 'video' ? getVideoPlaceholderDataUrl() : getPlaceholderDataUrl();
+                  img.onerror = null; // Prevent infinite loop
                 }}
               />
 
@@ -1472,8 +1606,23 @@ export default function ThemedMemoryWall({
                         className='mx-auto max-h-[80vh] object-contain rounded-lg shadow-2xl'
                         onError={(e) => {
                           const img = e.target as HTMLImageElement;
-                          img.src = getPlaceholderDataUrl();
-                          img.onerror = null;
+                          const currentSrc = img.src;
+                          
+                          // Enhanced error handling for modal image loading with proper cascade
+                          // If this was a server image that failed, try client thumbnail as fallback
+                          if ((currentSrc.includes('cloudfront') || currentSrc.includes('s3')) && 
+                              !currentSrc.startsWith('data:')) {
+                            if (selectedMemory.clientThumbnail) {
+                              console.log(`Server image failed for ${selectedMemory.id}, falling back to client thumbnail`);
+                              img.src = selectedMemory.clientThumbnail.dataUrl;
+                              return;
+                            }
+                          }
+                          
+                          // If client thumbnail failed or no client thumbnail available, use placeholder
+                          console.log(`Using placeholder for ${selectedMemory.id}`);
+                          img.src = selectedMemory.type === 'video' ? getVideoPlaceholderDataUrl() : getPlaceholderDataUrl();
+                          img.onerror = null; // Prevent infinite loop
                         }}
                       />
                     </div>
@@ -1486,13 +1635,16 @@ export default function ThemedMemoryWall({
                         src={getMediaSource(selectedMemory, true)}
                         poster={
                           selectedMemory.thumbnailKey
-                            ? `/api/media/${selectedMemory.thumbnailKey}`
+                            ? getCloudFrontUrl(selectedMemory.thumbnailKey)
+                            : selectedMemory.clientThumbnail
+                            ? selectedMemory.clientThumbnail.dataUrl
                             : getVideoPlaceholderDataUrl()
                         }
                         onError={() => {
                           console.warn(
                             `Video not found: ${selectedMemory.s3Key}`
                           );
+                          // Could potentially show a fallback video or message here
                         }}
                       >
                         Your browser does not support the video tag.

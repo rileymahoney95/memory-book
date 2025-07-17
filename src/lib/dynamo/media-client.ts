@@ -60,6 +60,18 @@ export class DynamoMediaClient extends BaseDynamoClient {
     caption?: string;
     contributorFirstName?: string;
     contributorLastName?: string;
+    clientThumbnail?: {
+      dataUrl: string;
+      originalDimensions: {
+        width: number;
+        height: number;
+      };
+      thumbnailDimensions: {
+        width: number;
+        height: number;
+      };
+      duration: number;
+    };
   }): Promise<MediaRecord> {
     const uuid = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -85,6 +97,9 @@ export class DynamoMediaClient extends BaseDynamoClient {
       }),
       ...(data.contributorLastName && {
         contributorLastName: data.contributorLastName,
+      }),
+      ...(data.clientThumbnail && {
+        clientThumbnail: data.clientThumbnail,
       }),
     };
 

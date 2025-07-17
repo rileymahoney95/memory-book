@@ -14,6 +14,10 @@ import {
   ImageIcon,
   Loader2,
 } from 'lucide-react';
+import {
+  generateVideoThumbnail,
+  VideoThumbnailResult,
+} from '@/lib/utils/video-thumbnail';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +34,7 @@ interface MediaFile {
   file: File;
   preview: string;
   caption: string;
+  thumbnail?: VideoThumbnailResult; // For video files
 }
 
 interface AudioRecording {
@@ -141,7 +146,7 @@ export default function ThemedSharePage({
     }
   }, [isRecording]);
 
-  const handleFileUpload = (
+  const handleFileUpload = async (
     files: FileList | null,
     type: 'photo' | 'video'
   ) => {
@@ -150,24 +155,49 @@ export default function ThemedSharePage({
     // Clear any existing upload status when starting new upload
     setUploadStatus({ type: null, message: '' });
 
-    Array.from(files).forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const newFile: MediaFile = {
-          id: Date.now().toString() + Math.random(),
-          file,
-          preview: e.target?.result as string,
-          caption: '',
-        };
+    for (const file of Array.from(files)) {
+      if (type === 'video') {
+        try {
+          // Generate thumbnail for video preview
+          const thumbnail = await generateVideoThumbnail(file);
 
-        if (type === 'photo') {
-          setPhotos((prev) => [...prev, newFile]);
-        } else {
+          const newFile: MediaFile = {
+            id: Date.now().toString() + Math.random(),
+            file,
+            preview: thumbnail.dataUrl,
+            caption: '',
+            thumbnail,
+          };
+
+          setVideos((prev) => [...prev, newFile]);
+        } catch (error) {
+          console.error('Failed to generate video thumbnail:', error);
+          // Fallback without thumbnail
+          const newFile: MediaFile = {
+            id: Date.now().toString() + Math.random(),
+            file,
+            preview: '',
+            caption: '',
+          };
+
           setVideos((prev) => [...prev, newFile]);
         }
-      };
-      reader.readAsDataURL(file);
-    });
+      } else {
+        // Handle photo uploads
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const newFile: MediaFile = {
+            id: Date.now().toString() + Math.random(),
+            file,
+            preview: e.target?.result as string,
+            caption: '',
+          };
+
+          setPhotos((prev) => [...prev, newFile]);
+        };
+        reader.readAsDataURL(file);
+      }
+    }
   };
 
   const updateCaption = (
@@ -304,6 +334,10 @@ export default function ThemedSharePage({
             caption: fileItem.caption.trim() || undefined,
             contributorFirstName: contributorFirstName.trim() || undefined,
             contributorLastName: contributorLastName.trim() || undefined,
+            // Include client thumbnail for videos
+            ...(fileItem.thumbnail && {
+              clientThumbnail: fileItem.thumbnail,
+            }),
           }),
         });
 
@@ -338,10 +372,9 @@ export default function ThemedSharePage({
     (activeTab === 'videos' && videos.length > 0) ||
     (activeTab === 'audio' && audioRecordings.length > 0);
 
-
   const submitTextMemory = async (content: string) => {
     console.log('submitTextMemory called with content length:', content.length);
-    
+
     // Use the new DynamoDB-primary text memory upload API
     const response = await fetch('/api/media/text-upload', {
       method: 'POST',
@@ -356,15 +389,21 @@ export default function ThemedSharePage({
       }),
     });
 
-    console.log('Text memory API response:', response.status, response.statusText);
+    console.log(
+      'Text memory API response:',
+      response.status,
+      response.statusText
+    );
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || `Failed to create text memory: ${response.status}`);
+      throw new Error(
+        errorData.message || `Failed to create text memory: ${response.status}`
+      );
     }
 
     const result = await response.json();
-    
+
     console.log('Text memory created successfully:', {
       uuid: result.data?.uuid,
       textContentLength: result.data?.textContent?.length || 0,
@@ -775,7 +814,8 @@ export default function ThemedSharePage({
                     Upload Videos
                   </Label>
                   <p className='text-sm text-gray-600 mb-4 leading-relaxed'>
-                    Share video memories that bring {firstName}&apos;s story to life
+                    Share video memories that bring {firstName}&apos;s story to
+                    life
                   </p>
 
                   {/* Contributor Information */}
@@ -841,23 +881,25 @@ export default function ThemedSharePage({
                         Or click to upload additional videos
                       </p>
                       <p className='text-xs text-gray-500'>
-                        MP4, MOV, AVI up to 500MB each
+                        MP4, MOV, AVI up to 100MB each
                       </p>
                     </div>
                   </Button>
 
                   {videos.length > 0 && (
-                    <div className='grid grid-cols-1 gap-6 mt-6'>
+                    <div className='grid grid-cols-1 md:grid-cols-2 gap-6 mt-6'>
                       {videos.map((video) => (
                         <Card
                           key={video.id}
                           className='overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100'
                         >
                           <div className='relative'>
-                            <video
-                              src={video.preview}
+                            <Image
+                              src={video.preview || '/placeholder.svg'}
+                              alt='Memory video'
+                              width={400}
+                              height={192}
                               className='w-full h-48 object-cover'
-                              controls
                             />
                             <Button
                               size='sm'

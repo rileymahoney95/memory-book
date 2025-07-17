@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, forwardRef, useImperativeHandle } from 'react';
+import { useState, useRef, forwardRef, useImperativeHandle, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import {
   MediaType,
@@ -11,7 +11,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Upload } from 'lucide-react';
+import { Upload, Video } from 'lucide-react';
+import { 
+  generateVideoThumbnailWithFallback,
+  VideoThumbnailResult,
+  isVideoThumbnailSupported
+} from '@/lib/utils/video-thumbnail';
+import { 
+  generateThumbnailSafely,
+  ThumbnailGenerationResult,
+  VideoThumbnailErrorHandler
+} from '@/lib/utils/video-thumbnail-error-handler';
+import Image from 'next/image';
 
 interface MediaUploadProps {
   memorialId: string;
@@ -20,9 +31,11 @@ interface MediaUploadProps {
     uuid: string;
     mediaType: MediaType;
     contentType: string;
+    clientThumbnail?: VideoThumbnailResult;
   }) => void;
   onError?: (error: string) => void;
   onUploadStart?: () => void;
+  onFileSelect?: (file: File, thumbnail?: VideoThumbnailResult) => void;
   showContributorFields?: boolean;
   showCaptionField?: boolean;
 }
@@ -39,6 +52,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
       onUploadComplete,
       onError,
       onUploadStart,
+      onFileSelect,
       showContributorFields = false,
       showCaptionField = false,
     },
@@ -51,7 +65,11 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
     const [contributorFirstName, setContributorFirstName] = useState('');
     const [contributorLastName, setContributorLastName] = useState('');
     const [caption, setCaption] = useState('');
+    const [clientThumbnail, setClientThumbnail] = useState<VideoThumbnailResult | null>(null);
+    const [isGeneratingThumbnail, setIsGeneratingThumbnail] = useState(false);
+    const [thumbnailError, setThumbnailError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [isVideoThumbnailSupportedState] = useState(isVideoThumbnailSupported());
 
     // Expose methods to parent component
     useImperativeHandle(ref, () => ({
@@ -86,7 +104,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
       return null;
     };
 
-    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
 
@@ -106,6 +124,66 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
       }
 
       setSelectedFile(file);
+      setClientThumbnail(null);
+      setThumbnailError(null);
+      
+      // Call onFileSelect callback
+      onFileSelect?.(file);
+
+      // Generate client-side thumbnail for video files
+      if (mediaType === 'video' && isVideoThumbnailSupportedState) {
+        setIsGeneratingThumbnail(true);
+        console.log('Generating client-side thumbnail for video:', file.name);
+        
+        try {
+          const result = await generateThumbnailSafely(file, {
+            seekTime: 1,
+            maxWidth: 640,
+            quality: 0.8,
+            timeout: 10000
+          });
+          
+          if (result.success && result.thumbnail) {
+            setClientThumbnail(result.thumbnail);
+            console.log('Client thumbnail generated successfully:', {
+              dimensions: result.thumbnail.thumbnailDimensions,
+              duration: result.thumbnail.duration,
+              fallbackUsed: result.fallbackUsed,
+              retryCount: result.retryCount
+            });
+            
+            // Update the parent with the thumbnail
+            onFileSelect?.(file, result.thumbnail);
+            
+            // Show info if fallback was used
+            if (result.fallbackUsed) {
+              console.info('Thumbnail generated using fallback method');
+            }
+          } else {
+            const errorReport = VideoThumbnailErrorHandler.getErrorReport(file);
+            console.warn('Client thumbnail generation failed:', {
+              error: result.error,
+              errorReport
+            });
+            
+            // Set user-friendly error message
+            if (result.error?.includes('not fully supported')) {
+              setThumbnailError('Server will generate thumbnail');
+            } else if (result.error?.includes('not supported')) {
+              setThumbnailError('Server will generate thumbnail');
+            } else if (result.error?.includes('too large')) {
+              setThumbnailError('Video file too large');
+            } else {
+              setThumbnailError('Server will generate thumbnail');
+            }
+          }
+        } catch (error) {
+          console.error('Unexpected error during thumbnail generation:', error);
+          setThumbnailError('Unexpected error occurred');
+        } finally {
+          setIsGeneratingThumbnail(false);
+        }
+      }
 
       // If no additional fields are required, upload immediately
       if (!showContributorFields && !showCaptionField) {
@@ -176,6 +254,8 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
         setContributorFirstName('');
         setContributorLastName('');
         setCaption('');
+        setClientThumbnail(null);
+        setThumbnailError(null);
         
       } catch (error) {
         console.error('MediaUpload: Text upload error:', error);
@@ -284,6 +364,7 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
                 uuid,
                 mediaType,
                 contentType: fileToUpload.type,
+                clientThumbnail: clientThumbnail || undefined,
               });
 
               // Reset form after successful upload
@@ -291,6 +372,8 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
               setCaption('');
               setContributorFirstName('');
               setContributorLastName('');
+              setClientThumbnail(null);
+              setThumbnailError(null);
               if (fileInputRef.current) {
                 fileInputRef.current.value = '';
               }
@@ -350,12 +433,59 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
         ) : (
           <div className='space-y-4'>
             <div className='p-3 bg-gray-50 rounded-lg'>
-              <p className='text-sm font-medium text-gray-700'>
-                Selected: {selectedFile.name}
-              </p>
-              <p className='text-xs text-gray-500'>
-                {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
-              </p>
+              <div className='flex items-start gap-3'>
+                {/* Video thumbnail preview */}
+                {getMediaType(selectedFile) === 'video' && (
+                  <div className='flex-shrink-0 w-24 h-16 bg-gray-200 rounded-lg overflow-hidden'>
+                    {isGeneratingThumbnail ? (
+                      <div className='w-full h-full flex items-center justify-center bg-gray-300'>
+                        <div className='animate-spin rounded-full h-6 w-6 border-2 border-blue-500 border-t-transparent'></div>
+                      </div>
+                    ) : clientThumbnail ? (
+                      <Image
+                        src={clientThumbnail.dataUrl}
+                        alt='Video preview'
+                        width={clientThumbnail.thumbnailDimensions.width}
+                        height={clientThumbnail.thumbnailDimensions.height}
+                        className='w-full h-full object-cover'
+                      />
+                    ) : thumbnailError ? (
+                      <div className='w-full h-full flex items-center justify-center bg-gray-300 text-gray-500'>
+                        <Video className='h-4 w-4' />
+                      </div>
+                    ) : (
+                      <div className='w-full h-full flex items-center justify-center bg-gray-300 text-gray-500'>
+                        <Video className='h-4 w-4' />
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                <div className='flex-1'>
+                  <p className='text-sm font-medium text-gray-700'>
+                    Selected: {selectedFile.name}
+                  </p>
+                  <p className='text-xs text-gray-500'>
+                    {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                  {clientThumbnail && (
+                    <p className='text-xs text-gray-500 mt-1'>
+                      Duration: {Math.floor(clientThumbnail.duration / 60)}:{(Math.floor(clientThumbnail.duration) % 60).toString().padStart(2, '0')}
+                    </p>
+                  )}
+                  {isGeneratingThumbnail && (
+                    <p className='text-xs text-blue-600 mt-1'>Generating preview...</p>
+                  )}
+                  {thumbnailError && (
+                    <div className='mt-1'>
+                      <p className='text-xs text-blue-600'>{thumbnailError}</p>
+                      {(thumbnailError.includes('Server will generate') || thumbnailError.includes('not supported')) && (
+                        <p className='text-xs text-gray-500 mt-1'>Upload will proceed normally</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             {showContributorFields && (
@@ -426,6 +556,8 @@ const MediaUpload = forwardRef<MediaUploadRef, MediaUploadProps>(
                   setCaption('');
                   setContributorFirstName('');
                   setContributorLastName('');
+                  setClientThumbnail(null);
+                  setThumbnailError(null);
                   if (fileInputRef.current) {
                     fileInputRef.current.value = '';
                   }

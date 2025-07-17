@@ -4,13 +4,31 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { MediaRecord } from '@/lib/dynamo/types/media.record';
 import { createPortal } from 'react-dom';
 import { getCloudFrontUrl } from '@/lib/cloudfront-utils';
+import { VideoThumbnailResult } from '@/lib/utils/video-thumbnail';
 import Image from 'next/image';
+
+// Extended MediaRecord with client thumbnail support
+interface MediaRecordWithClientThumbnail extends MediaRecord {
+  clientThumbnail?: {
+    dataUrl: string;
+    originalDimensions: {
+      width: number;
+      height: number;
+    };
+    thumbnailDimensions: {
+      width: number;
+      height: number;
+    };
+    duration: number;
+  };
+}
 
 interface MediaGalleryClientProps {
   initialItems: MediaRecord[];
   memorialId: string;
   hasMore: boolean;
   initialLastKey?: Record<string, unknown>;
+  onNewUpload?: (metadata: { key: string; uuid: string; mediaType: string; contentType: string; clientThumbnail?: VideoThumbnailResult }) => void;
 }
 
 export default function MediaGalleryClient({
@@ -18,19 +36,21 @@ export default function MediaGalleryClient({
   memorialId,
   hasMore: initialHasMore,
   initialLastKey,
+  onNewUpload,
 }: MediaGalleryClientProps) {
-  const [items, setItems] = useState<MediaRecord[]>(initialItems);
+  const [items, setItems] = useState<MediaRecordWithClientThumbnail[]>(initialItems);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
-  const [selectedMedia, setSelectedMedia] = useState<MediaRecord | null>(null);
+  const [selectedMedia, setSelectedMedia] = useState<MediaRecordWithClientThumbnail | null>(null);
   const [lastKey, setLastKey] = useState<Record<string, unknown> | undefined>(initialLastKey);
   const observer = useRef<IntersectionObserver | null>(null);
   const lastItemRef = useRef<HTMLDivElement | null>(null);
+  const [clientThumbnails, setClientThumbnails] = useState<Map<string, VideoThumbnailResult>>(new Map());
 
   // Modal management
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleMediaClick = (media: MediaRecord) => {
+  const handleMediaClick = (media: MediaRecordWithClientThumbnail) => {
     setSelectedMedia(media);
     setIsModalOpen(true);
     // Prevent scrolling when modal is open
@@ -60,6 +80,74 @@ export default function MediaGalleryClient({
 
     setSelectedMedia(items[newIndex]);
   }, [selectedMedia, items]);
+
+  // Function to add client thumbnail for a media item
+  const addClientThumbnail = useCallback((mediaId: string, thumbnail: VideoThumbnailResult) => {
+    setClientThumbnails(prev => new Map(prev).set(mediaId, thumbnail));
+  }, []);
+
+  // Function to handle new upload with client thumbnail
+  const handleNewUpload = useCallback((metadata: { key: string; uuid: string; mediaType: string; contentType: string; clientThumbnail?: VideoThumbnailResult }) => {
+    console.log('MediaGalleryClient: Handling new upload with metadata:', metadata);
+    
+    if (metadata.clientThumbnail) {
+      console.log('MediaGalleryClient: Adding client thumbnail for:', metadata.uuid);
+      addClientThumbnail(metadata.uuid, metadata.clientThumbnail);
+    }
+    
+    // Create a new media record for immediate display
+    const newMediaRecord: MediaRecordWithClientThumbnail = {
+      uuid: metadata.uuid,
+      memorialId: memorialId,
+      mediaId: metadata.uuid, // Same as uuid for DynamoDB
+      s3Key: metadata.key,
+      mediaType: metadata.mediaType as 'image' | 'video' | 'audio' | 'text',
+      contentType: metadata.contentType,
+      fileSize: 0, // Will be updated when metadata is created
+      originalFileName: metadata.key, // Use key as filename for now
+      uploadedByUserId: '', // Will be set properly in the backend
+      status: 'public' as 'public' | 'private' | 'deleted',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      version: 1,
+      processingStatus: metadata.mediaType === 'video' ? 'processing' : 'completed',
+      clientThumbnail: metadata.clientThumbnail
+    };
+    
+    // Add the new item to the beginning of the list for immediate display
+    setItems(prevItems => [newMediaRecord, ...prevItems]);
+    
+    // Call the parent callback if provided
+    if (onNewUpload) {
+      onNewUpload(metadata);
+    }
+  }, [addClientThumbnail, memorialId, onNewUpload]);
+
+  // Effect to handle server thumbnail updates with error handling
+  useEffect(() => {
+    // Check for items that now have server thumbnails but used to have client thumbnails
+    items.forEach(item => {
+      if (item.mediaType === 'video' && item.thumbnailKey && clientThumbnails.has(item.uuid)) {
+        // Server thumbnail is now available, we can keep both for fallback
+        console.log(`Server thumbnail ready for ${item.uuid}, keeping client thumbnail as fallback`);
+        // Don't remove client thumbnail - it serves as a fallback
+      }
+      
+      // Handle failed processing status
+      if (item.mediaType === 'video' && item.processingStatus === 'failed' && clientThumbnails.has(item.uuid)) {
+        console.warn(`Server thumbnail generation failed for ${item.uuid}, keeping client thumbnail`);
+        // Keep the client thumbnail since server processing failed
+      }
+    });
+  }, [items, clientThumbnails]);
+
+  // Expose upload handler to parent component
+  useEffect(() => {
+    if (onNewUpload) {
+      // The parent component should call handleNewUpload when uploads complete
+      console.log('MediaGalleryClient: Upload handler ready for parent component');
+    }
+  }, [onNewUpload, handleNewUpload]);
 
   // Fetch more items
   const fetchMoreItems = useCallback(async () => {
@@ -155,14 +243,30 @@ export default function MediaGalleryClient({
   };
 
   // Helper function to get thumbnail for a media item
-  const getThumbnailSource = (media: MediaRecord) => {
+  const getThumbnailSource = (media: MediaRecordWithClientThumbnail) => {
     if (media.mediaType === 'image') {
       return getMediaSource(media);
     }
 
-    // Use the thumbnail for videos if available
-    if (media.thumbnailKey) {
-      return getCloudFrontUrl(media.thumbnailKey);
+    // For videos, prioritize server thumbnail over client thumbnail
+    if (media.mediaType === 'video') {
+      // First check for server-generated thumbnail (higher quality)
+      if (media.thumbnailKey) {
+        console.log(`Using server thumbnail for ${media.uuid}`);
+        return getCloudFrontUrl(media.thumbnailKey);
+      }
+
+      // Then check if there's a client thumbnail for this media
+      const clientThumbnail = clientThumbnails.get(media.uuid) || media.clientThumbnail;
+      if (clientThumbnail) {
+        console.log(`Using client thumbnail for ${media.uuid}`);
+        return clientThumbnail.dataUrl;
+      }
+      
+      // Show processing state for videos without thumbnails
+      if (media.processingStatus === 'processing') {
+        console.log(`Video ${media.uuid} is still processing, using placeholder`);
+      }
     }
 
     // Fallback to an inline SVG video placeholder
@@ -222,9 +326,26 @@ export default function MediaGalleryClient({
                   fill
                   className='object-cover'
                   onError={(e) => {
-                    // Replace broken image with inline SVG placeholder
+                    // Enhanced error handling for thumbnail loading with proper cascade
                     const img = e.target as HTMLImageElement;
-                    img.src = getPlaceholderDataUrl();
+                    const currentSrc = img.src;
+                    
+                    console.log(`Thumbnail failed to load for ${item.uuid}, current src:`, currentSrc);
+                    
+                    // If this was a server thumbnail that failed, try client thumbnail
+                    if ((currentSrc.includes('cloudfront') || currentSrc.includes('s3')) && 
+                        !currentSrc.startsWith('data:')) {
+                      const clientThumbnail = clientThumbnails.get(item.uuid) || item.clientThumbnail;
+                      if (clientThumbnail) {
+                        console.log(`Server thumbnail failed for ${item.uuid}, falling back to client thumbnail`);
+                        img.src = clientThumbnail.dataUrl;
+                        return;
+                      }
+                    }
+                    
+                    // If client thumbnail failed or no client thumbnail available, use placeholder
+                    console.log(`Using placeholder for ${item.uuid}`);
+                    img.src = item.mediaType === 'video' ? getVideoPlaceholderDataUrl() : getPlaceholderDataUrl();
                     img.onerror = null; // Prevent infinite loop
                   }}
                 />
@@ -416,8 +537,8 @@ export default function MediaGalleryClient({
                       src={getMediaSource(selectedMedia, true)}
                       poster={
                         selectedMedia.thumbnailKey
-                          ? `/api/media/${selectedMedia.thumbnailKey}`
-                          : getVideoPlaceholderDataUrl()
+                          ? getCloudFrontUrl(selectedMedia.thumbnailKey)
+                          : (clientThumbnails.get(selectedMedia.uuid) || selectedMedia.clientThumbnail)?.dataUrl || getVideoPlaceholderDataUrl()
                       }
                       onError={() => {
                         // For videos, we can show an error message

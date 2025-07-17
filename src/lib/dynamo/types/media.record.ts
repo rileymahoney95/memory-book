@@ -69,6 +69,18 @@ export interface MediaRecord {
   duration?: number;
   thumbnailKey?: string;
   processedKey?: string;
+  clientThumbnail?: {
+    dataUrl: string;
+    originalDimensions: {
+      width: number;
+      height: number;
+    };
+    thumbnailDimensions: {
+      width: number;
+      height: number;
+    };
+    duration: number;
+  }; // Client-generated thumbnail for immediate display
   metadata?: Record<string, unknown>;
 
   // Access control
