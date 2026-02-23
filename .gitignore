@@ -48,3 +48,6 @@ lambda-layer/media-processing-*
 
 # Lambda deployment packages
 src/external-modules/lambdas/**/*.zip
+
+# AWS infrastructure config (contains account-specific details)
+.aws/

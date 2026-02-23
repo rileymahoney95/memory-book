@@ -8,13 +8,13 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '<S3_BUCKET_NAME>.s3.us-east-1.amazonaws.com',
+        hostname: `${process.env.S3_BUCKET_NAME}.s3.${process.env.AWS_REGION || 'us-east-1'}.amazonaws.com`,
         port: '',
         pathname: '/**',
       },
       {
         protocol: 'https',
-        hostname: '<CLOUDFRONT_DOMAIN>',
+        hostname: process.env.NEXT_PUBLIC_CLOUDFRONT_DOMAIN || '',
         port: '',
         pathname: '/**',
       },
